@@ -68,8 +68,10 @@ def shapes_of(z):
     by = defaultdict(list)
     for r in rows(z, "shapes.txt"):
         by[r["shape_id"]].append((int(r["shape_pt_sequence"]), float(r["shape_pt_lon"]), float(r["shape_pt_lat"])))
+    # Sort by the INTEGER sequence. shape_pt_sequence arrives as a string, and a plain sort of the
+    # tuples compares it as one: '10' before '9', which scrambles the line into a zig-zag.
     return {
-        sid: [[round(x, 5), round(y, 5)] for x, y in simplify([(x, y) for _, x, y in sorted(p)])]
+        sid: [[round(x, 5), round(y, 5)] for x, y in simplify([(x, y) for _, x, y in sorted(p, key=lambda t: t[0])])]
         for sid, p in by.items()
     }
 
@@ -100,19 +102,8 @@ for feed in FEEDS:
 
 # Prasarana's stops.txt quirks: Kajang Line stops say route "MRT" (routes.txt: "KGL"),
 # sponsor names ride along on some stations and one interchange is spelt two ways -
-# so interchanges match by name, names are cleaned here.
-STOP_ROUTE = {"MRT": "KGL"}
-SPONSOR = (" - UOB", " - REDONE", " - CBP COOPBANK PERTAMA")
-SPELLING = {"USJ7": "USJ 7"}
-ACRONYMS = {"KL", "KLCC", "PWTC", "USJ", "UOB", "TRX", "IOI", "MRT", "LRT", "BRT", "KTM", "SA", "UITM", "PJ", "LRT3", "KPJ", "UPM"}
-
-
-def station_name(raw):
-    n = raw.strip().upper()
-    for s in SPONSOR:
-        n = n.removesuffix(s)
-    n = SPELLING.get(n, n)
-    return re.sub(r"[A-Z0-9']+", lambda m: m[0] if m[0] in ACRONYMS else m[0].title(), " ".join(n.split()))
+# so interchanges match by name, names are cleaned in station_names.py (shared with shapes3d.py).
+from station_names import STOP_ROUTE, station_name  # noqa: E402
 
 
 # Rapid KL rail: no live positions on data.gov.my, so the network itself.
