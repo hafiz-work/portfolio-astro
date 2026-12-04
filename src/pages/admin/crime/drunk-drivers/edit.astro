@@ -1,0 +1,2316 @@
+---
+// New (no ?id) and edit (?id=) in one page. Photos (top, <EvidencePhotos>) can be picked before the
+// first save - they upload once the record exists (the page sends `dd:saved`).
+import {
+  ArrowLeft,
+  Check,
+  Globe,
+  LoaderCircle,
+  Plus,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
+import PrivateLayout from "../../../../layouts/PrivateLayout.astro";
+import AdminPageHeader from "../../../../components/admin/AdminPageHeader.astro";
+import AlertToast from "../../../../components/ui/AlertToast.astro";
+import { EvidencePhotos } from "../../../../components/admin/crime/EvidencePhotos";
+import Dropdown from "../../../../components/ui/Dropdown.astro";
+import DateInput from "../../../../components/ui/DateInput.astro";
+
+// `count` = a live badge (rows in that list), filled by the page script.
+const TABS = [
+  { id: "basics", label: "Basics" },
+  { id: "sources", label: "Sources & AI" },
+  { id: "case", label: "Case" },
+  { id: "victims", label: "Victims", count: true },
+  { id: "lawyers", label: "Lawyers", count: true },
+  { id: "photos", label: "Photos" },
+];
+
+const CASE_STATUSES = [
+  { value: "", label: "-" },
+  { value: "charged", label: "Charged" },
+  { value: "on_trial", label: "On trial" },
+  { value: "convicted", label: "Convicted" },
+  { value: "under_appeal", label: "Under appeal" },
+  { value: "closed", label: "Closed (final)" },
+];
+// Per charge. DNAA = discharged, not acquitted (the charge can come back).
+const CHARGE_STATUSES = [
+  { value: "charged", label: "Charged" },
+  { value: "on_trial", label: "On trial" },
+  { value: "convicted", label: "Convicted" },
+  { value: "acquitted", label: "Acquitted" },
+  { value: "dnaa", label: "DNAA (discharged, not acquitted)" },
+  { value: "withdrawn", label: "Withdrawn" },
+  { value: "amended", label: "Amended (replaced by a newer charge)" },
+];
+const APPEAL_STATUSES = [
+  { value: "", label: "Unknown" },
+  { value: "none", label: "No appeal" },
+  { value: "filed", label: "Appeal pending" },
+  { value: "dismissed", label: "Dismissed (conviction stands)" },
+  { value: "partly_allowed", label: "Partly allowed (sentence changed)" },
+  { value: "allowed", label: "Allowed (conviction quashed)" },
+];
+const ALCOHOL_TESTS = [
+  { value: "", label: "-" },
+  { value: "breath", label: "Breath (µg / 100 ml)" },
+  { value: "blood", label: "Blood (mg / 100 ml)" },
+  { value: "urine", label: "Urine (mg / 100 ml)" },
+];
+const LAWYER_ROLES = [
+  { value: "", label: "-" },
+  { value: "defence", label: "Defence" },
+  { value: "prosecution", label: "Prosecution (TPR)" },
+];
+const OUTCOMES = [
+  { value: "", label: "-" },
+  { value: "killed", label: "Killed" },
+  { value: "seriously_injured", label: "Seriously injured" },
+  { value: "injured", label: "Injured" },
+  { value: "unhurt", label: "Unhurt" },
+];
+---
+
+<PrivateLayout title="Drunk Driver Record">
+  <div class="space-y-6">
+    <AdminPageHeader
+      title="Drunk Driver Record"
+      description="Everything here is private except the name, conviction date and source links - and only once published."
+    >
+      <a
+        slot="actions"
+        href="/admin/crime/drunk-drivers"
+        class="admin-btn admin-btn-secondary"
+      >
+        <ArrowLeft className="w-4 h-4" />
+        Back to list
+      </a>
+    </AdminPageHeader>
+
+    <!-- Tabs: same look as the project editor (ProjectEditor.tsx). Panels stay in one form, so Save sends all. -->
+    <div class="border-b border-gray-950/5 dark:border-white/10">
+      <div id="dd-tabs" class="flex -mb-px overflow-x-auto" role="tablist">
+        {
+          TABS.map((t, i) => (
+            <button
+              type="button"
+              role="tab"
+              data-tab={t.id}
+              aria-selected={i === 0 ? "true" : "false"}
+              class="dd-tab inline-flex shrink-0 items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 aria-selected:border-sky-500 aria-selected:text-gray-950 dark:aria-selected:text-white"
+            >
+              {t.label}
+              {t.count && (
+                <span
+                  data-count={t.id}
+                  class="rounded-full bg-gray-950/5 px-1.5 text-xs/5 text-gray-600 empty:hidden dark:bg-white/10 dark:text-gray-300"
+                />
+              )}
+            </button>
+          ))
+        }
+      </div>
+    </div>
+
+    <form id="dd-form" class="space-y-6" novalidate>
+      <section data-tab-panel="basics" role="tabpanel" class="admin-card">
+        <h3 class="admin-card-title">Person &amp; incident</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="space-y-2 md:col-span-2">
+            <label class="admin-label" for="dd-name">Full name</label>
+            <input
+              id="dd-name"
+              name="fullName"
+              required
+              maxlength="120"
+              class="admin-input"
+            />
+            <label class="flex items-center gap-3">
+              <input
+                type="checkbox"
+                name="nameUndisclosed"
+                class="h-4 w-4 rounded-lg border-gray-950/10 dark:border-white/10 bg-white dark:bg-white/3 text-sky-600 focus:ring-sky-500/20"
+              />
+              <span class="text-sm text-gray-700 dark:text-gray-300"
+                >Name not disclosed yet</span
+              >
+            </label>
+            <p id="dd-name-help" class="admin-help">
+              Public once published - exactly as in the court record.
+            </p>
+          </div>
+          <div class="space-y-2">
+            <label class="admin-label" for="dd-ic">IC number</label>
+            <input
+              id="dd-ic"
+              name="icNumber"
+              inputmode="numeric"
+              maxlength="14"
+              placeholder="900101-14-5678"
+              class="admin-input"
+              autocomplete="off"
+            />
+            <p class="admin-help">
+              Optional. Never public - visitors only see that an IC is on file.
+            </p>
+          </div>
+          <div class="space-y-2">
+            <DateInput label="Date of birth" name="dateOfBirth" />
+            <p class="admin-help">
+              Filled from the IC when empty. Never public.
+            </p>
+          </div>
+          <div class="space-y-2">
+            <label class="admin-label" for="dd-age">Age</label>
+            <input
+              id="dd-age"
+              type="number"
+              name="age"
+              min="0"
+              max="120"
+              class="admin-input"
+            />
+            <p class="admin-help">
+              At the incident - worked out from the date of birth when there is
+              one.
+            </p>
+          </div>
+          <DateInput label="Incident date" name="incidentDate" />
+          <div class="space-y-2 md:col-span-2">
+            <label class="admin-label" for="dd-location">Location</label>
+            <input
+              id="dd-location"
+              name="location"
+              maxlength="200"
+              class="admin-input"
+            />
+          </div>
+          <div class="space-y-2 md:col-span-2">
+            <label class="admin-label" for="dd-details">Details</label>
+            <textarea
+              id="dd-details"
+              name="details"
+              maxlength="2000"
+              rows="5"
+              class="admin-input"></textarea>
+            <p class="admin-help">Private notes (vehicle, what happened...).</p>
+          </div>
+        </div>
+      </section>
+
+      <section
+        data-tab-panel="sources"
+        role="tabpanel"
+        hidden
+        class="admin-card"
+      >
+        <h3 class="admin-card-title">Sources</h3>
+        <div class="space-y-4">
+          <ul id="dd-sources" class="space-y-2"></ul>
+          <p class="admin-help">
+            https links only - court records or news naming this person, up to
+            10. First = main. A new box appears once a link is valid.
+          </p>
+          <button
+            type="button"
+            id="dd-ai-btn"
+            class="admin-btn admin-btn-secondary"
+          >
+            <Sparkles className="h-4 w-4 dd-ai-idle" />
+            <LoaderCircle className="h-4 w-4 dd-ai-busy hidden animate-spin" />
+            <span id="dd-ai-label">Fill from sources (AI)</span>
+          </button>
+          <button
+            type="button"
+            id="dd-ai-search"
+            class="admin-btn admin-btn-secondary"
+          >
+            <Globe className="h-4 w-4 dd-ai-idle" />
+            <LoaderCircle className="h-4 w-4 dd-ai-busy hidden animate-spin" />
+            Search the web (AI)
+          </button>
+          <p class="admin-help">
+            Reads the first 5 links and shows a draft to review: every value
+            comes with its quote, untick what is wrong. IC is never filled by
+            AI. "Search the web" also reads the top 3 search results for the
+            name (or a victim, place and year) - kept only when the quote is on
+            that page, and a useful page is offered as a new source.
+          </p>
+        </div>
+      </section>
+
+      <div data-tab-panel="case" role="tabpanel" hidden class="space-y-6">
+        <section class="admin-card">
+          <h3 class="admin-card-title">Charges</h3>
+          <p class="admin-help mb-4">
+            Every charge against the accused, oldest first - one person often
+            has several (APJ 45A plus a drugs charge, or an APJ charge later
+            replaced by murder). Convicted, acquitted and DNAA need the date.
+            Publishing needs a convicted charge with its case number.
+          </p>
+          <ul id="dd-charges" class="space-y-4"></ul>
+          <button
+            type="button"
+            id="dd-charge-add"
+            class="admin-btn admin-btn-secondary mt-4"
+          >
+            <Plus className="h-4 w-4" />
+            Add charge
+          </button>
+        </section>
+
+        <section class="admin-card">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <h3 class="admin-card-title mb-0!">Case &amp; appeal</h3>
+            <button
+              type="button"
+              id="dd-ai-status"
+              class="admin-btn admin-btn-secondary"
+            >
+              <Sparkles className="h-4 w-4 dd-ai-idle" />
+              <LoaderCircle
+                className="h-4 w-4 dd-ai-busy hidden animate-spin"
+              />
+              Check for updates (AI)
+            </button>
+          </div>
+          <p class="admin-help mb-4">
+            Owner-only. "Check for updates" re-reads your source links and
+            searches the web for newer news on the accused (or a victim) - a new
+            hearing, DNAA, conviction, sentence, appeal, a changed charge, a
+            victim who later died, new lawyers. What the form already has is not
+            shown again. The appeal is about the convicted charge; one that
+            quashed the conviction blocks publishing.
+          </p>
+          <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <Dropdown
+              label="Case status"
+              name="caseStatus"
+              options={CASE_STATUSES}
+              placeholder="-"
+              class="w-full"
+            />
+            <Dropdown
+              label="Appeal"
+              name="appealStatus"
+              options={APPEAL_STATUSES}
+              placeholder="Unknown"
+              class="w-full"
+            />
+            <DateInput label="Appeal decided on" name="appealDecidedOn" />
+            <DateInput label="Last checked" name="lastCheckedOn" />
+            <div class="space-y-2 md:col-span-2">
+              <label class="admin-label" for="dd-appeal-notes"
+                >Appeal notes</label
+              >
+              <textarea
+                id="dd-appeal-notes"
+                name="appealNotes"
+                maxlength="1000"
+                rows="2"
+                placeholder="Court, what changed"
+                class="admin-input"></textarea>
+              <p class="admin-help">
+                Last checked is set to today when you apply an AI draft. Over 90
+                days = flagged in the list.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section class="admin-card">
+          <h3 class="admin-card-title">
+            Alcohol, licence &amp; court documents
+          </h3>
+          <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <Dropdown
+              label="Alcohol test"
+              name="alcoholTest"
+              options={ALCOHOL_TESTS}
+              placeholder="-"
+              class="w-full"
+            />
+            <div class="space-y-2">
+              <label class="admin-label" for="dd-alcohol">Alcohol reading</label
+              >
+              <input
+                id="dd-alcohol"
+                type="number"
+                name="alcoholReading"
+                min="0.1"
+                max="999"
+                step="0.1"
+                class="admin-input"
+              />
+              <p id="dd-alcohol-hint" class="admin-help"></p>
+            </div>
+            <div class="space-y-2">
+              <label class="admin-label" for="dd-licence-months"
+                >Licence disqualified (months)</label
+              >
+              <input
+                id="dd-licence-months"
+                type="number"
+                name="licenceDisqualifiedMonths"
+                min="0"
+                max="600"
+                step="1"
+                class="admin-input"
+              />
+            </div>
+            <div class="space-y-2">
+              <DateInput
+                label="Disqualified from"
+                name="licenceDisqualifiedFrom"
+              />
+              <p id="dd-licence-until" class="admin-help">
+                Usually the conviction date - or the release date when the court
+                says it starts after prison.
+              </p>
+            </div>
+            <div class="space-y-2 md:col-span-2">
+              <p class="admin-label">Court documents</p>
+              <ul id="dd-court-docs" class="space-y-2"></ul>
+              <p class="admin-help">
+                Judgment or court record links (https), optional. Added by hand
+                - the AI cannot see links inside a page.
+              </p>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section
+        data-tab-panel="victims"
+        role="tabpanel"
+        hidden
+        class="admin-card"
+      >
+        <h3 class="admin-card-title">Victims</h3>
+        <p class="admin-help mb-4">
+          Owner-only - never on the public page. Name is optional ("seorang
+          wanita"). Date of birth comes from the IC, age from the date of birth.
+        </p>
+        <ul id="dd-victims" class="space-y-4"></ul>
+        <button
+          type="button"
+          id="dd-victim-add"
+          class="admin-btn admin-btn-secondary mt-4"
+        >
+          <Plus className="h-4 w-4" />
+          Add victim
+        </button>
+      </section>
+
+      <section
+        data-tab-panel="lawyers"
+        role="tabpanel"
+        hidden
+        class="admin-card"
+      >
+        <h3 class="admin-card-title">Lawyers</h3>
+        <p class="admin-help mb-4">
+          Owner-only. Defence counsel and the deputy public prosecutor named in
+          the case.
+        </p>
+        <ul id="dd-lawyers" class="space-y-4"></ul>
+        <button
+          type="button"
+          id="dd-lawyer-add"
+          class="admin-btn admin-btn-secondary mt-4"
+        >
+          <Plus className="h-4 w-4" />
+          Add lawyer
+        </button>
+      </section>
+
+      <div data-tab-panel="photos" role="tabpanel" hidden>
+        <!-- client:only: it reads the URL and private photo routes - nothing to render on the server. -->
+        <EvidencePhotos client:only="react" />
+      </div>
+
+      <div class="admin-form-actions">
+        <label class="mr-auto flex items-center gap-3">
+          <input
+            type="checkbox"
+            name="published"
+            class="h-4 w-4 rounded-lg border-gray-950/10 dark:border-white/10 bg-white dark:bg-white/3 text-sky-600 focus:ring-sky-500/20"
+          />
+          <span class="text-sm text-gray-700 dark:text-gray-300"
+            >Published (needs conviction date, case reference and a source)</span
+          >
+        </label>
+        <button
+          type="button"
+          id="dd-delete"
+          hidden
+          class="admin-btn admin-btn-danger"
+        >
+          <Trash2 className="h-4 w-4" />
+          Delete
+        </button>
+        <button
+          type="submit"
+          id="dd-submit"
+          class="admin-btn admin-btn-primary"
+        >
+          <Check className="h-4 w-4" />
+          Save
+        </button>
+      </div>
+    </form>
+  </div>
+  <template id="dd-charge-row">
+    <li class="rounded-lg p-4 ring-1 ring-gray-950/10 dark:ring-white/10">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <label class="space-y-2 md:col-span-3"
+          ><span class="admin-label">Charge</span>
+          <input
+            name="charge.charge"
+            maxlength="300"
+            placeholder="Seksyen 45A(1) Akta Pengangkutan Jalan 1987 - ..."
+            class="admin-input"
+          /></label
+        >
+        <Dropdown
+          label="Status"
+          name="charge.status"
+          options={CHARGE_STATUSES}
+          placeholder="Charged"
+          class="w-full"
+        />
+        <DateInput label="Decided on" name="charge.decidedOn" />
+        <label class="space-y-2"
+          ><span class="admin-label">Court + case no.</span>
+          <input
+            name="charge.caseNumber"
+            maxlength="100"
+            placeholder="Mahkamah Majistret Klang, kes no. ..."
+            class="admin-input"
+          /></label
+        >
+        <label class="space-y-2 md:col-span-3"
+          ><span class="admin-label">Sentence for this charge</span>
+          <textarea
+            name="charge.sentence"
+            maxlength="500"
+            rows="2"
+            placeholder="Penjara, denda RM, lesen digantung..."
+            class="admin-input"></textarea></label
+        >
+      </div>
+      <button
+        type="button"
+        data-remove
+        class="admin-btn admin-btn-secondary mt-3 text-xs">Remove charge</button
+      >
+    </li>
+  </template>
+  <template id="dd-victim-row">
+    <li class="rounded-lg p-4 ring-1 ring-gray-950/10 dark:ring-white/10">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <label class="space-y-2"
+          ><span class="admin-label">Name</span>
+          <input
+            name="victim.fullName"
+            maxlength="120"
+            class="admin-input"
+          /></label
+        >
+        <label class="space-y-2"
+          ><span class="admin-label">IC number</span>
+          <input
+            name="victim.icNumber"
+            inputmode="numeric"
+            maxlength="14"
+            autocomplete="off"
+            class="admin-input"
+          /></label
+        >
+        <Dropdown
+          label="Outcome"
+          name="victim.outcome"
+          options={OUTCOMES}
+          placeholder="-"
+          class="w-full"
+        />
+        <DateInput label="Date of birth" name="victim.dateOfBirth" />
+        <label class="space-y-2"
+          ><span class="admin-label">Age</span>
+          <input
+            name="victim.age"
+            type="number"
+            min="0"
+            max="120"
+            class="admin-input"
+          /></label
+        >
+        <label class="space-y-2 md:col-span-3"
+          ><span class="admin-label">Notes</span>
+          <input
+            name="victim.notes"
+            maxlength="1000"
+            class="admin-input"
+          /></label
+        >
+      </div>
+      <button
+        type="button"
+        data-remove
+        class="admin-btn admin-btn-secondary mt-3 text-xs">Remove victim</button
+      >
+    </li>
+  </template>
+  <template id="dd-lawyer-row">
+    <li class="rounded-lg p-4 ring-1 ring-gray-950/10 dark:ring-white/10">
+      <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <label class="space-y-2"
+          ><span class="admin-label">Name</span>
+          <input
+            name="lawyer.name"
+            maxlength="120"
+            class="admin-input"
+          /></label
+        >
+        <Dropdown
+          label="Side"
+          name="lawyer.role"
+          options={LAWYER_ROLES}
+          placeholder="-"
+          class="w-full"
+        />
+        <label class="space-y-2"
+          ><span class="admin-label">Firm</span>
+          <input
+            name="lawyer.firm"
+            maxlength="120"
+            class="admin-input"
+          /></label
+        >
+      </div>
+      <button
+        type="button"
+        data-remove
+        class="admin-btn admin-btn-secondary mt-3 text-xs">Remove lawyer</button
+      >
+    </li>
+  </template>
+  <dialog id="dd-draft" aria-labelledby="dd-draft-title" class="dd-sheet">
+    <div class="flex h-full flex-col">
+      <header
+        class="flex items-center justify-between gap-3 border-b border-gray-950/5 px-5 py-4 dark:border-white/10"
+      >
+        <h2
+          id="dd-draft-title"
+          class="text-base font-semibold text-gray-950 dark:text-white"
+        >
+          AI draft
+        </h2>
+        <button
+          type="button"
+          data-close
+          class="admin-btn admin-btn-secondary px-2!"
+          aria-label="Close"><X className="h-4 w-4" /></button
+        >
+      </header>
+      <div
+        id="dd-draft-loading"
+        class="flex-1 space-y-4 overflow-y-auto px-5 py-5"
+        aria-live="polite"
+      >
+        <p
+          class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+        >
+          <LoaderCircle className="h-4 w-4 animate-spin text-sky-500" />
+          <span id="dd-draft-step">Reading the source pages...</span>
+          <span
+            id="dd-draft-time"
+            class="ml-auto tabular-nums text-xs text-gray-400"></span>
+        </p>
+        <div class="dd-shimmer h-16 rounded-lg"></div>
+        <div class="dd-shimmer h-16 rounded-lg"></div>
+        <div class="dd-shimmer h-24 rounded-lg"></div>
+        <div class="dd-shimmer h-16 rounded-lg"></div>
+      </div>
+      <div
+        id="dd-draft-error"
+        hidden
+        role="alert"
+        class="flex-1 space-y-3 overflow-y-auto px-5 py-5 wrap-anywhere"
+      >
+        <p class="text-sm font-semibold text-red-600 dark:text-red-400">
+          AI draft failed
+        </p>
+        <p
+          id="dd-draft-error-msg"
+          class="text-sm text-gray-700 dark:text-gray-300"
+        >
+        </p>
+        <ul
+          id="dd-draft-error-sources"
+          class="list-disc space-y-1 pl-5 text-sm text-amber-700 dark:text-amber-300"
+        >
+        </ul>
+        <p class="admin-help">
+          A 502 / timeout is the AI provider - try again, or with fewer or
+          shorter links.
+        </p>
+        <button
+          type="button"
+          id="dd-draft-retry"
+          class="admin-btn admin-btn-secondary"
+        >
+          <Sparkles className="h-4 w-4" />
+          Try again
+        </button>
+      </div>
+      <div
+        id="dd-draft-body"
+        class="hidden flex-1 space-y-4 overflow-y-auto px-5 py-5"
+      >
+        <p
+          id="dd-draft-summary"
+          class="rounded-lg bg-gray-950/3 px-3 py-2 text-sm text-gray-700 dark:bg-white/5 dark:text-gray-300"
+        >
+        </p>
+        <label
+          class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
+        >
+          <input
+            id="dd-draft-all"
+            type="checkbox"
+            checked
+            class="h-4 w-4 rounded-lg border-gray-950/10 dark:border-white/10 bg-white dark:bg-white/3 text-sky-600 focus:ring-sky-500/20"
+          /> Select all
+        </label>
+        <ul id="dd-draft-items" class="space-y-3"></ul>
+        <p
+          id="dd-draft-notes-title"
+          class="pt-2 text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400"
+        >
+          Notes
+        </p>
+        <ul
+          id="dd-draft-notes"
+          class="list-disc space-y-1 pl-5 text-sm text-amber-700 wrap-anywhere dark:text-amber-300"
+        >
+        </ul>
+      </div>
+      <footer
+        class="flex gap-3 border-t border-gray-950/5 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-white/10"
+      >
+        <button
+          type="button"
+          id="dd-draft-fill"
+          disabled
+          class="admin-btn admin-btn-primary flex-1"
+        >
+          <Check className="h-4 w-4" />
+          <span id="dd-draft-fill-label">Fill form</span>
+        </button>
+        <button type="button" data-close class="admin-btn admin-btn-secondary"
+          >Close</button
+        >
+      </footer>
+    </div>
+  </dialog>
+  <AlertToast id="dd-alert" />
+</PrivateLayout>
+
+<script>
+  import {
+    showToast,
+    confirmDialog,
+    formatErrorMessage,
+    normalizeOptionalText,
+  } from "../../../../lib/admin-ui";
+  import { setupFormGuard } from "../../../../lib/form-guard";
+  import { formErrors } from "../../../../lib/form-errors";
+  import {
+    addMonths,
+    drunkDriversService,
+    isSafeSourceUrl,
+  } from "../../../../lib/crime";
+  import { ageOn, dobFromIc } from "../../../../lib/mykad";
+  import type {
+    DrunkDriver,
+    DrunkDriverDraft,
+    DrunkDriverPayload,
+    ChargeStatus,
+    DrunkDriverCharge,
+    DrunkDriverLawyer,
+    DrunkDriverVictim,
+    VictimOutcome,
+  } from "../../../../types/crime";
+
+  const LABELS: Record<string, string> = {
+    fullName: "Full name",
+    icNumber: "IC number",
+    dateOfBirth: "Date of birth",
+    age: "Age",
+    victims: "Victims",
+    charges: "Charges",
+    incidentDate: "Incident date",
+    location: "Location",
+    details: "Details",
+    convictedOn: "Conviction date",
+    caseReference: "Case reference",
+    sources: "Sources",
+    charge: "Charge",
+    sentence: "Sentence",
+    caseStatus: "Case status",
+    appealStatus: "Appeal",
+    appealDecidedOn: "Appeal decided on",
+    appealNotes: "Appeal notes",
+    alcoholTest: "Alcohol test",
+    alcoholReading: "Alcohol reading",
+    licenceDisqualifiedMonths: "Licence disqualified (months)",
+    licenceDisqualifiedFrom: "Disqualified from",
+    courtDocuments: "Court documents",
+    lawyers: "Lawyers",
+    lastCheckedOn: "Last checked",
+  };
+  // "Check case status (AI)" shows only these.
+  const STATUS_FIELDS = new Set([
+    "charges",
+    "caseStatus",
+    "appealStatus",
+    "appealDecidedOn",
+    "appealNotes",
+    "alcoholTest",
+    "alcoholReading",
+    "licenceDisqualifiedMonths",
+  ]);
+  const DROPDOWNS: readonly string[] = [
+    "caseStatus",
+    "appealStatus",
+    "alcoholTest",
+  ];
+  // Legal limits, Road Transport Act 1987 s.45G (2020 amendment) - for the "x the limit" hint only.
+  const ALCOHOL_LIMIT: Record<string, [number, string]> = {
+    breath: [22, "µg / 100 ml breath"],
+    blood: [50, "mg / 100 ml blood"],
+    urine: [67, "mg / 100 ml urine"],
+  };
+  const TEXT_FIELDS = [
+    "fullName",
+    "icNumber",
+    "dateOfBirth",
+    "incidentDate",
+    "location",
+    "details",
+    "caseStatus",
+    "appealStatus",
+    "appealDecidedOn",
+    "appealNotes",
+    "alcoholTest",
+    "licenceDisqualifiedFrom",
+    "lastCheckedOn",
+  ] as const;
+
+  // <ClientRouter> runs a page's bundled script once per session - init on every visit.
+  async function initPage() {
+    if (
+      location.pathname.replace(/\/+$/, "") !==
+      "/admin/crime/drunk-drivers/edit"
+    )
+      return;
+    const form = document.getElementById("dd-form") as HTMLFormElement;
+    const submit = document.getElementById("dd-submit") as HTMLButtonElement;
+    const toast = (o: Omit<Parameters<typeof showToast>[0], "id">) =>
+      showToast({ ...o, id: "dd-alert" });
+
+    let id = Number(new URLSearchParams(location.search).get("id")) || null;
+    let record: DrunkDriver | null = null;
+
+    const field = (name: string) =>
+      form.elements.namedItem(name) as HTMLInputElement;
+
+    // Tabs (same look as the project editor). Every panel stays in the form, so a field in a hidden
+    // panel is still saved - and an invalid one opens its tab before the browser reports it.
+    const tabs = [
+      ...document.querySelectorAll<HTMLButtonElement>("#dd-tabs [data-tab]"),
+    ];
+    const panels = [...form.querySelectorAll<HTMLElement>("[data-tab-panel]")];
+    const showTab = (tab: string) => {
+      for (const t of tabs)
+        t.setAttribute("aria-selected", String(t.dataset.tab === tab));
+      for (const p of panels) p.hidden = p.dataset.tabPanel !== tab;
+    };
+    const showTabOf = (el: Element | null | undefined) => {
+      const panel = el?.closest<HTMLElement>("[data-tab-panel]");
+      if (panel) showTab(panel.dataset.tabPanel!);
+    };
+    for (const t of tabs)
+      t.addEventListener("click", () => showTab(t.dataset.tab!));
+    // Errors under each field (lib/form-errors.ts); the form is novalidate.
+    const errors = formErrors(form, {
+      labels: LABELS,
+      targets: {
+        sources: "dd-sources",
+        courtDocuments: "dd-court-docs",
+        victims: "dd-victims",
+        lawyers: "dd-lawyers",
+        charges: "dd-charges",
+      },
+      reveal: showTabOf,
+    });
+
+    // Date of birth from the IC when empty; age from the date of birth (at the incident, else today).
+    // The API does the same on save - this is the live preview.
+    const today = () => new Date().toISOString().slice(0, 10);
+    const autoPerson = (
+      ic: HTMLInputElement,
+      dob: HTMLInputElement,
+      age: HTMLInputElement,
+    ) => {
+      const update = () => {
+        // Follow the IC while the date is still the one taken from it; a typed date is left alone.
+        if (!dob.value || dob.value === dob.dataset.fromIc) {
+          const fromIc = dobFromIc(ic.value) ?? "";
+          dob.dataset.fromIc = fromIc;
+          if (dob.value !== fromIc) {
+            dob.value = fromIc;
+            // DatePicker shows it (and the form guard sees it); this listener then runs once more, unchanged.
+            dob.dispatchEvent(new Event("change", { bubbles: true }));
+          }
+        }
+        const computed = dob.value
+          ? ageOn(dob.value, field("incidentDate").value || today())
+          : null;
+        age.readOnly = computed !== null;
+        if (computed !== null) age.value = String(computed);
+      };
+      ic.addEventListener("change", update);
+      dob.addEventListener("change", update);
+      field("incidentDate").addEventListener("change", update);
+      return update;
+    };
+    // Name not disclosed yet: the name box becomes an optional working label and publishing is off
+    // (the API refuses it too). The AI button then reads as a re-check.
+    const undisclosed = field("nameUndisclosed");
+    const nameHelp = document.getElementById("dd-name-help")!;
+    const syncName = () => {
+      const off = undisclosed.checked;
+      field("fullName").required = !off;
+      field("fullName").placeholder = off
+        ? "Working label, e.g. Lelaki, 35, Proton Saga"
+        : "";
+      nameHelp.textContent = off
+        ? "Not public while the name is undisclosed. Re-check the sources with the AI once the court names the accused."
+        : "Public once published - exactly as in the court record.";
+      if (off) field("published").checked = false;
+      field("published").disabled = off;
+      aiLabel.textContent = idleAiLabel();
+    };
+    undisclosed.addEventListener("change", syncName);
+    const idleAiLabel = () =>
+      undisclosed.checked || id
+        ? "Re-check from sources (AI)"
+        : "Fill from sources (AI)";
+
+    const driverAuto = autoPerson(
+      field("icNumber"),
+      field("dateOfBirth"),
+      field("age"),
+    );
+
+    const victimList = document.getElementById("dd-victims")!;
+    const victimTemplate = document.getElementById(
+      "dd-victim-row",
+    ) as HTMLTemplateElement;
+    // Rows (victims, lawyers) are cloned from a <template> that holds a <Dropdown>: give its ids a
+    // row suffix so labels still match, then let the Dropdown script bind the new row.
+    let rowSeq = 0;
+    const cloneRow = (template: HTMLTemplateElement) => {
+      const li = (template.content.firstElementChild as HTMLElement).cloneNode(
+        true,
+      ) as HTMLElement;
+      const n = ++rowSeq;
+      for (const el of li.querySelectorAll<HTMLElement>("[id]"))
+        el.id += `-${n}`;
+      for (const el of li.querySelectorAll<HTMLElement>(
+        "[for], [aria-labelledby], [aria-controls]",
+      )) {
+        for (const a of ["for", "aria-labelledby", "aria-controls"]) {
+          const v = el.getAttribute(a);
+          if (v) el.setAttribute(a, `${v}-${n}`);
+        }
+      }
+      li.querySelector("[data-remove]")!.addEventListener("click", () => {
+        li.remove();
+        form.dispatchEvent(new Event("change")); // form guard
+      });
+      return li;
+    };
+    // Bind the <Dropdown> and <DateInput> scripts to newly added rows.
+    const initDropdowns = () => {
+      const w = window as Window & {
+        setupDropdowns?: () => void;
+        setupDatePickers?: () => void;
+      };
+      w.setupDropdowns?.();
+      w.setupDatePickers?.();
+    };
+
+    const addVictim = (v: Partial<DrunkDriverVictim> = {}) => {
+      const li = cloneRow(victimTemplate);
+      const input = (k: string) =>
+        li.querySelector(`[name="victim.${k}"]`) as HTMLInputElement;
+      for (const k of [
+        "fullName",
+        "icNumber",
+        "dateOfBirth",
+        "age",
+        "outcome",
+        "notes",
+      ] as const) {
+        input(k).value = v[k] == null ? "" : String(v[k]);
+      }
+      victimList.append(li);
+      initDropdowns();
+      // Show the values set above in the Dropdown / DatePicker.
+      input("outcome").dispatchEvent(new Event("change"));
+      input("dateOfBirth").dispatchEvent(new Event("change"));
+      autoPerson(input("icNumber"), input("dateOfBirth"), input("age"))();
+      return li;
+    };
+    document.getElementById("dd-victim-add")!.addEventListener("click", () => {
+      addVictim().querySelector("input")?.focus();
+    });
+    const numberOrNull = (v: string) => (v.trim() === "" ? null : Number(v));
+
+    const chargeList = document.getElementById("dd-charges")!;
+    const chargeTemplate = document.getElementById(
+      "dd-charge-row",
+    ) as HTMLTemplateElement;
+    const CHARGE_KEYS = [
+      "charge",
+      "status",
+      "decidedOn",
+      "caseNumber",
+      "sentence",
+    ] as const;
+    const chargeInput = (li: HTMLElement, k: string) =>
+      li.querySelector(`[name="charge.${k}"]`) as HTMLInputElement;
+    // Show the values set in a row in its Dropdown / DatePicker.
+    const showCharge = (li: HTMLElement) => {
+      chargeInput(li, "status").dispatchEvent(new Event("change"));
+      chargeInput(li, "decidedOn").dispatchEvent(new Event("change"));
+    };
+    const addCharge = (c: Partial<DrunkDriverCharge> = {}) => {
+      const li = cloneRow(chargeTemplate);
+      for (const k of CHARGE_KEYS)
+        chargeInput(li, k).value = c[k] == null ? "" : String(c[k]);
+      chargeList.append(li);
+      initDropdowns();
+      showCharge(li);
+      return li;
+    };
+    document.getElementById("dd-charge-add")!.addEventListener("click", () => {
+      addCharge().querySelector("input")?.focus();
+    });
+    const chargeRows = () => [
+      ...chargeList.querySelectorAll<HTMLElement>(":scope > li"),
+    ];
+    const collectCharges = (): DrunkDriverCharge[] =>
+      chargeRows()
+        .map((li) => {
+          const val = (k: string) => chargeInput(li, k).value.trim();
+          return {
+            charge: val("charge"),
+            status: (val("status") || "charged") as ChargeStatus,
+            decidedOn: val("decidedOn") || null,
+            caseNumber: val("caseNumber") || null,
+            sentence: val("sentence") || null,
+          };
+        })
+        .filter((c) => c.charge); // a row without the charge text is not a charge
+    const firstConvicted = () =>
+      collectCharges().find((c) => c.status === "convicted" && c.decidedOn)
+        ?.decidedOn ?? "";
+    const collectVictims = (): DrunkDriverVictim[] =>
+      // Direct rows only - each row's <Dropdown> menu has <li> options of its own.
+      [...victimList.querySelectorAll(":scope > li")]
+        .map((li) => {
+          const val = (k: string) =>
+            (
+              li.querySelector(`[name="victim.${k}"]`) as HTMLInputElement
+            ).value.trim();
+          return {
+            fullName: val("fullName") || null,
+            icNumber: val("icNumber") || null,
+            dateOfBirth: val("dateOfBirth") || null,
+            age: numberOrNull(val("age")),
+            outcome: (val("outcome") || null) as VictimOutcome | null,
+            notes: val("notes") || null,
+          };
+        })
+        .filter((v) => Object.values(v).some((x) => x !== null)); // an untouched row is not a victim
+
+    const lawyerList = document.getElementById("dd-lawyers")!;
+    // Tab badges = rows in each list.
+    const counts = () => {
+      for (const [tab, list] of [
+        ["victims", victimList],
+        ["lawyers", lawyerList],
+      ] as const) {
+        const n = list.querySelectorAll(":scope > li").length;
+        document.querySelector(`[data-count="${tab}"]`)!.textContent = n
+          ? String(n)
+          : "";
+      }
+    };
+    for (const list of [victimList, lawyerList])
+      new MutationObserver(counts).observe(list, { childList: true });
+    const lawyerTemplate = document.getElementById(
+      "dd-lawyer-row",
+    ) as HTMLTemplateElement;
+    const addLawyer = (l: Partial<DrunkDriverLawyer> = {}) => {
+      const li = cloneRow(lawyerTemplate);
+      const input = (k: string) =>
+        li.querySelector(`[name="lawyer.${k}"]`) as HTMLInputElement;
+      for (const k of ["name", "role", "firm"] as const)
+        input(k).value = l[k] ?? "";
+      lawyerList.append(li);
+      initDropdowns();
+      input("role").dispatchEvent(new Event("change"));
+      return li;
+    };
+    document.getElementById("dd-lawyer-add")!.addEventListener("click", () => {
+      addLawyer().querySelector("input")?.focus();
+    });
+    // A row without a name is not a lawyer (the API needs the name).
+    const collectLawyers = (): DrunkDriverLawyer[] =>
+      [...lawyerList.querySelectorAll(":scope > li")]
+        .map((li) => {
+          const val = (k: string) =>
+            (
+              li.querySelector(`[name="lawyer.${k}"]`) as HTMLInputElement
+            ).value.trim();
+          return {
+            name: val("name"),
+            role: (val("role") || null) as DrunkDriverLawyer["role"],
+            firm: val("firm") || null,
+          };
+        })
+        .filter((l) => l.name);
+
+    // Alcohol hint ("2.8x the limit") and licence end date, live.
+    const alcoholHint = document.getElementById("dd-alcohol-hint")!;
+    const licenceUntil = document.getElementById("dd-licence-until")!;
+    const licenceHelp = licenceUntil.textContent;
+    const updateHints = () => {
+      const limit = ALCOHOL_LIMIT[field("alcoholTest").value];
+      const reading = Number(field("alcoholReading").value);
+      alcoholHint.textContent = !limit
+        ? "Pick the test first - the unit depends on it."
+        : reading > 0
+          ? `${(reading / limit[0]).toFixed(1)}x the legal limit (${limit[0]} ${limit[1]}).`
+          : `Legal limit: ${limit[0]} ${limit[1]}.`;
+      const months = field("licenceDisqualifiedMonths").value;
+      const from = field("licenceDisqualifiedFrom").value;
+      const until =
+        months !== "" && from ? addMonths(from, Number(months)) : null;
+      licenceUntil.textContent = until
+        ? `Disqualified until ${until}${until < today() ? " (ended)" : ""}.`
+        : licenceHelp;
+    };
+    for (const name of [
+      "alcoholTest",
+      "alcoholReading",
+      "licenceDisqualifiedMonths",
+      "licenceDisqualifiedFrom",
+    ])
+      for (const ev of ["input", "change"])
+        field(name).addEventListener(ev, updateHints);
+    // Default the start to the conviction date the first time months are entered.
+    field("licenceDisqualifiedMonths").addEventListener("change", () => {
+      if (!field("licenceDisqualifiedFrom").value && firstConvicted())
+        setField("licenceDisqualifiedFrom", firstConvicted());
+      updateHints();
+    });
+    updateHints();
+
+    // Link lists (sources, court documents): one box per link, always one empty box at the end once the
+    // last link is valid. Spaces never belong in a link, so they are dropped while typing - a space cannot add a box.
+    const MAX_LINKS = 10;
+    const linkList = (
+      boxId: string,
+      name: string,
+      first: string,
+      more: string,
+    ) => {
+      const box = document.getElementById(boxId)!;
+      const inputs = () => [
+        ...box.querySelectorAll<HTMLInputElement>(`input[name="${name}"]`),
+      ];
+      const list = () =>
+        inputs()
+          .map((i) => i.value.trim())
+          .filter(Boolean);
+      const check = (el: HTMLInputElement) => {
+        const v = el.value.trim();
+        el.setCustomValidity(
+          !v || isSafeSourceUrl(v)
+            ? ""
+            : "Use a full https:// link to a website (no IP address, no login in the link).",
+        );
+        el.classList.toggle("ring-2", !!el.validationMessage);
+        el.classList.toggle("ring-red-500/60", !!el.validationMessage);
+        el.title = el.validationMessage;
+      };
+      const add = (value: string) => {
+        const li = document.createElement("li");
+        li.className = "flex gap-2";
+        const el = document.createElement("input");
+        el.type = "url";
+        el.name = name;
+        el.inputMode = "url";
+        el.autocomplete = "off";
+        el.spellcheck = false;
+        el.maxLength = 500;
+        el.className = "admin-input font-mono text-xs";
+        el.value = value;
+        el.addEventListener("input", () => {
+          if (/\s/.test(el.value)) el.value = el.value.replace(/\s+/g, "");
+          check(el);
+          sync();
+        });
+        // Pasting several links (one per line or space-separated) fills several boxes.
+        el.addEventListener("paste", (e) => {
+          const links = (e.clipboardData?.getData("text") ?? "")
+            .split(/\s+/)
+            .filter(Boolean);
+          if (links.length < 2) return;
+          e.preventDefault();
+          el.value = links[0];
+          let after = li;
+          for (const l of links.slice(1)) {
+            if (inputs().length >= MAX_LINKS) break;
+            const extra = add(l).closest("li")!;
+            after.after(extra);
+            after = extra;
+          }
+          inputs().forEach(check);
+          sync();
+          form.dispatchEvent(new Event("change"));
+        });
+        el.addEventListener("blur", sync);
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "admin-btn admin-btn-secondary px-2!";
+        del.setAttribute("aria-label", "Remove link");
+        // lucide "x" (static markup) - same icon as the other admin remove buttons.
+        del.innerHTML =
+          '<svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+        del.addEventListener("click", () => {
+          li.remove();
+          sync();
+          form.dispatchEvent(new Event("change"));
+        });
+        li.append(el, del);
+        box.append(li);
+        check(el);
+        return el;
+      };
+      const sync = () => {
+        // Drop empty boxes except the last one (and the one being typed in).
+        inputs()
+          .slice(0, -1)
+          .filter((i) => !i.value.trim() && document.activeElement !== i)
+          .forEach((i) => i.closest("li")!.remove());
+        const rest = inputs();
+        const last = rest[rest.length - 1];
+        if (
+          !last ||
+          (isSafeSourceUrl(last.value.trim()) && rest.length < MAX_LINKS)
+        )
+          add("");
+        inputs().forEach((i, n) => (i.placeholder = n === 0 ? first : more));
+      };
+      const set = (links: string[]) => {
+        box.replaceChildren();
+        links.slice(0, MAX_LINKS).forEach(add);
+        sync();
+      };
+      set([]);
+      return { inputs, list, set };
+    };
+    const sources = linkList(
+      "dd-sources",
+      "sources",
+      "https://... (main source)",
+      "https://... (another source)",
+    );
+    const sourceList = sources.list;
+    const sourceInputs = sources.inputs;
+    const setSources = sources.set;
+    const courtDocs = linkList(
+      "dd-court-docs",
+      "courtDocuments",
+      "https://... (judgment or court record)",
+      "https://... (another document)",
+    );
+
+    // AI draft in a right sheet: every verified value with its quote and a checkbox (all ticked).
+    // "Fill form" writes the ticked fields (replacing what is there) and adds the ticked victims.
+    const aiBtn = document.getElementById("dd-ai-btn") as HTMLButtonElement;
+    const aiLabel = document.getElementById("dd-ai-label")!;
+    const sheet = document.getElementById("dd-draft") as HTMLDialogElement;
+    const loading = document.getElementById("dd-draft-loading")!;
+    const step = document.getElementById("dd-draft-step")!;
+    const elapsed = document.getElementById("dd-draft-time")!;
+    const body = document.getElementById("dd-draft-body")!;
+    const items = document.getElementById("dd-draft-items")!;
+    const notes = document.getElementById("dd-draft-notes")!;
+    const all = document.getElementById("dd-draft-all") as HTMLInputElement;
+    const summary = document.getElementById("dd-draft-summary")!;
+    const notesTitle = document.getElementById("dd-draft-notes-title")!;
+    // Group heading tick-boxes (Accused, Charges, ...): each ticks its own rows.
+    let groupBoxes: { box: HTMLInputElement; members: HTMLInputElement[] }[] =
+      [];
+    const fillBtn = document.getElementById(
+      "dd-draft-fill",
+    ) as HTMLButtonElement;
+    const fillLabel = document.getElementById("dd-draft-fill-label")!;
+    const host = (url: string) => {
+      try {
+        return new URL(url).hostname.replace(/^www\./, "");
+      } catch {
+        return url;
+      }
+    };
+    // The draft says whose value it is - accused vs victim is the easy mistake to miss.
+    const ENUM_TEXT: Record<string, string> = {
+      charged: "Charged",
+      on_trial: "On trial",
+      convicted: "Convicted",
+      under_appeal: "Under appeal",
+      closed: "Closed (final)",
+      none: "No appeal",
+      filed: "Appeal pending",
+      dismissed: "Dismissed",
+      partly_allowed: "Partly allowed",
+      allowed: "Allowed (conviction quashed)",
+      breath: "Breath",
+      blood: "Blood",
+      urine: "Urine",
+    };
+    const DRAFT_TITLES: Record<string, string> = {
+      fullName: "Accused - name",
+      accusedDescription: "Accused - description (no name yet)",
+      icNumber: "Accused - IC number",
+      dateOfBirth: "Accused - date of birth",
+      age: "Accused - age",
+    };
+    const ACCUSED_FIELDS = new Set([
+      "fullName",
+      "accusedDescription",
+      "icNumber",
+      "dateOfBirth",
+      "age",
+    ]);
+    const CHARGE_TEXT: Record<string, string> = {
+      charged: "Charged",
+      on_trial: "On trial",
+      convicted: "Convicted",
+      acquitted: "Acquitted",
+      dnaa: "DNAA",
+      withdrawn: "Withdrawn",
+      amended: "Amended",
+    };
+    // Same charge = same section of the same law ("Seksyen 302 Kanun Keseksaan" = "Section 302 of the Penal Code");
+    // a charge without a section matches only the same text.
+    const chargeKey = (t: string) => {
+      const section = /(?:seksyen|section|s\.)\s*(\d+[a-z]?)/i
+        .exec(t)?.[1]
+        ?.toLowerCase();
+      const law = /kanun keseksaan|penal code/i.test(t)
+        ? "kk"
+        : /dadah|drug/i.test(t)
+          ? "dadah"
+          : "apj";
+      return section ? `${law}:${section}` : t.trim().toLowerCase();
+    };
+    const OUTCOME_TEXT: Record<string, string> = {
+      killed: "killed",
+      seriously_injured: "seriously injured",
+      injured: "injured",
+      unhurt: "unhurt",
+    };
+    for (const b of sheet.querySelectorAll("[data-close]"))
+      b.addEventListener("click", () => sheet.close());
+    sheet.addEventListener("click", (e) => {
+      if (e.target === sheet) sheet.close(); // backdrop
+    });
+
+    type Pick = { box: HTMLInputElement; apply: () => void };
+    let picks: Pick[] = [];
+    const countPicked = () => {
+      const n = picks.filter((p) => p.box.checked).length;
+      fillBtn.disabled = n === 0;
+      fillLabel.textContent = n ? `Fill form (${n})` : "Nothing selected";
+      all.checked = n === picks.length && n > 0;
+      all.indeterminate = n > 0 && n < picks.length;
+      for (const g of groupBoxes) {
+        const on = g.members.filter((b) => b.checked).length;
+        g.box.checked = on === g.members.length;
+        g.box.indeterminate = on > 0 && on < g.members.length;
+      }
+    };
+    all.addEventListener("change", () => {
+      for (const p of picks) p.box.checked = all.checked;
+      countPicked();
+    });
+
+    const SUPPORT_MIN = 0.7;
+    /** Clef-flash P(the quote states this value): green >= 80%, amber >= SUPPORT_MIN, red below; null = not scored. */
+    const clefBadge = (support: number | null) => {
+      const badge = document.createElement("span");
+      badge.dataset.clef = "";
+      const tone =
+        support === null
+          ? "text-gray-500 ring-gray-500/30 dark:text-gray-400"
+          : support >= 0.8
+            ? "text-emerald-700 ring-emerald-500/40 dark:text-emerald-300"
+            : support >= SUPPORT_MIN
+              ? "text-amber-700 ring-amber-500/40 dark:text-amber-300"
+              : "text-red-700 ring-red-500/40 dark:text-red-300";
+      badge.className = `ml-2 inline-block rounded-full px-1.5 py-px align-middle text-[11px] font-medium normal-case tracking-normal tabular-nums ring-1 ${tone}`;
+      badge.textContent =
+        support === null ? "Clef -" : `Clef ${Math.round(support * 100)}%`;
+      badge.title =
+        support === null
+          ? "Clef-flash could not score this value - check its quote yourself"
+          : "Clef-flash: how sure it is that the quote states exactly this value";
+      return badge;
+    };
+    // After Fill form the score stays on the field's label (and on added victim/lawyer rows) until you edit it.
+    const markClef = (
+      host: Element | null | undefined,
+      support: number | null | undefined,
+      watch: Element,
+    ) => {
+      if (!host || support === undefined) return;
+      host.querySelector(":scope > [data-clef]")?.remove();
+      const badge = clefBadge(support);
+      host.append(badge);
+      const drop = () => badge.remove();
+      // Added after the fill's own input/change events, so only a later edit removes it.
+      watch.addEventListener("input", drop, { once: true });
+      watch.addEventListener("change", drop, { once: true });
+    };
+    const labelOf = (el: Element) => {
+      for (let n = el.parentElement; n && n !== form; n = n.parentElement) {
+        const l = n.querySelector(
+          ":scope > .admin-label, :scope > label > .admin-label",
+        );
+        if (l) return l;
+      }
+      return null;
+    };
+    const markField = (name: string, support: number | null | undefined) =>
+      markClef(labelOf(field(name)), support, field(name));
+    const markRow = (li: HTMLElement, support: number | null | undefined) => {
+      if (support === undefined) return;
+      const line = document.createElement("p");
+      line.className = "mb-3 text-xs text-gray-500 dark:text-gray-400";
+      line.textContent = "From the AI draft";
+      li.prepend(line);
+      markClef(line, support, li);
+    };
+    const item = (
+      title: string,
+      value: string,
+      quote: string,
+      source: string,
+      note: string | null,
+      apply: () => void,
+      support?: number | null, // Clef-flash P(the quote states this value); null = not scored, undefined = not an AI value
+    ) => {
+      const li = document.createElement("li");
+      li.className =
+        "rounded-lg p-3 ring-1 ring-gray-950/10 has-checked:ring-sky-500/40 data-look:bg-amber-500/5 data-look:ring-amber-500/40 dark:ring-white/10";
+      const label = document.createElement("label");
+      label.className = "flex cursor-pointer gap-3";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = true;
+      box.className =
+        "mt-1 shrink-0 h-4 w-4 rounded-lg border-gray-950/10 dark:border-white/10 bg-white dark:bg-white/3 text-sky-600 focus:ring-sky-500/20";
+      box.addEventListener("change", countPicked);
+      const text = document.createElement("div");
+      text.className = "min-w-0 flex-1 wrap-anywhere";
+      const head = document.createElement("p");
+      head.className =
+        "flex flex-wrap items-center gap-x-2 text-xs text-gray-500 dark:text-gray-400";
+      head.append(title);
+      const val = document.createElement("p");
+      val.className =
+        "mt-0.5 text-sm font-medium text-gray-950 dark:text-white";
+      val.textContent = value;
+      if (support !== undefined) {
+        const pct = Math.round((support ?? 0) * 100);
+        head.append(clefBadge(support));
+        // Weak match: shown, but starts unticked (same SUPPORT_MIN as the API, services/crime-relevance.ts).
+        if (support !== null && support < SUPPORT_MIN) {
+          box.checked = false;
+          note = [
+            note,
+            `Clef: the quote may not state this (${pct}%) - read it before ticking.`,
+          ]
+            .filter(Boolean)
+            .join(" ");
+        }
+      }
+      text.append(head, val);
+      label.append(box, text);
+      const more = document.createElement("div");
+      more.className = "mt-2 space-y-1 pl-7 wrap-anywhere";
+      const q = document.createElement("blockquote");
+      q.className =
+        "line-clamp-2 cursor-pointer border-l-2 border-sky-500/40 pl-2 text-xs text-gray-600 dark:text-gray-400";
+      q.title = "Show the whole quote";
+      q.addEventListener("click", () => q.classList.toggle("line-clamp-2"));
+      q.textContent = quote ? `"${quote}" - ` : "";
+      const a = document.createElement("a");
+      a.href = source;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.className = "link";
+      a.textContent = quote ? host(source) : source;
+      a.addEventListener("click", (e) => e.stopPropagation());
+      q.append(a);
+      more.append(q);
+      if (note) {
+        li.dataset.look = "";
+        const p = document.createElement("p");
+        p.className = "text-xs text-amber-700 dark:text-amber-300";
+        p.textContent = note;
+        more.append(p);
+      }
+      li.append(label, more);
+      picks.push({ box, apply });
+      return li;
+    };
+
+    const setField = (name: string, value: string) => {
+      const el = field(name);
+      el.value = value;
+      el.dispatchEvent(new Event("input", { bubbles: true })); // form guard
+      el.dispatchEvent(new Event("change", { bubbles: true })); // date of birth -> age
+    };
+
+    fillBtn.addEventListener("click", () => {
+      const chosen = picks.filter((p) => p.box.checked);
+      chosen.forEach((p) => p.apply());
+      setField("lastCheckedOn", today()); // the sources were just re-read
+      form.dispatchEvent(new Event("change"));
+      sheet.close();
+      toast({
+        type: "success",
+        title: "Form filled",
+        message: `${chosen.length} item(s) from the AI draft. Check them, then save.`,
+      });
+    });
+
+    const failBox = document.getElementById("dd-draft-error")!;
+    const failMsg = document.getElementById("dd-draft-error-msg")!;
+    const failList = document.getElementById("dd-draft-error-sources")!;
+    document
+      .getElementById("dd-draft-retry")!
+      .addEventListener("click", () => void runDraft());
+    let timer = 0;
+    const setBusy = (busy: boolean) => {
+      for (const b of [aiBtn, statusBtn, searchBtn]) b.disabled = busy;
+      const active = search ? searchBtn : only ? statusBtn : aiBtn;
+      active.querySelector(".dd-ai-idle")?.classList.toggle("hidden", busy);
+      active.querySelector(".dd-ai-busy")?.classList.toggle("hidden", !busy);
+      aiLabel.textContent = busy ? "AI is reading..." : idleAiLabel();
+      loading.classList.toggle("hidden", !busy);
+      body.classList.toggle("hidden", busy);
+      failBox.hidden = true;
+      clearInterval(timer);
+      if (!busy) return;
+      fillBtn.disabled = true;
+      const started = Date.now();
+      // Steps by elapsed time only - the API answers once, there is no real progress to show.
+      const tick = () => {
+        const sec = Math.floor((Date.now() - started) / 1000);
+        elapsed.textContent = `${sec}s`;
+        step.textContent =
+          sec < 4
+            ? search
+              ? `Searching the web: ${search}`
+              : "Reading the source pages..."
+            : sec < 30
+              ? only
+                ? "AI is looking for what changed: charges, hearings, sentence, appeal..."
+                : "AI is picking out the accused, victims and dates..."
+              : "Still working - long pages take up to a minute...";
+      };
+      tick();
+      timer = window.setInterval(tick, 1000);
+    };
+
+    const statusBtn = document.getElementById(
+      "dd-ai-status",
+    ) as HTMLButtonElement;
+    const searchBtn = document.getElementById(
+      "dd-ai-search",
+    ) as HTMLButtonElement;
+    let only: Set<string> | null = null; // null = everything; the status button = case-progress fields only
+    let search = ""; // non-empty = the web-search run
+    aiBtn.addEventListener("click", () => {
+      only = null;
+      search = "";
+      void runDraft();
+    });
+    // A follow-up searches too when the form knows who to look for - the news that moved the case is
+    // rarely in the links already saved. Nothing to search for = just re-read the links.
+    statusBtn.addEventListener("click", () => {
+      only = STATUS_FIELDS;
+      search = searchQuery();
+      void runDraft();
+    });
+    // Query from what the form already knows: the name, else a victim; plus place and year.
+    const searchQuery = () => {
+      const name = undisclosed.checked ? "" : field("fullName").value.trim();
+      const victim = collectVictims().find((v) => v.fullName)?.fullName ?? "";
+      const place = field("location").value.trim();
+      const who = name || victim;
+      if (!who && !place) return "";
+      return [
+        who ? `"${who}"` : "",
+        "pemandu mabuk",
+        place,
+        name ? "" : field("incidentDate").value.slice(0, 4),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .slice(0, 200);
+    };
+    searchBtn.addEventListener("click", () => {
+      only = null;
+      search = searchQuery();
+      if (!search) {
+        toast({
+          type: "warning",
+          title: "Nothing to search for",
+          message: "Fill the name, a victim or the location first.",
+        });
+        return;
+      }
+      void runDraft();
+    });
+    const runDraft = async () => {
+      const urls = sourceList().filter(isSafeSourceUrl);
+      if (!urls.length) {
+        toast({
+          type: "warning",
+          title: "No sources",
+          message: "Paste at least one link first.",
+        });
+        sourceInputs()[0]?.focus();
+        return;
+      }
+      setBusy(true);
+      sheet.showModal();
+      try {
+        const draft = await drunkDriversService.extract(
+          urls.slice(0, 5),
+          search || undefined,
+        );
+        picks = [];
+        // A name not disclosed yet is always re-checked, the status button too.
+        const wanted = (name: string) =>
+          !only ||
+          only.has(name) ||
+          (undisclosed.checked &&
+            (name === "fullName" || name === "accusedDescription"));
+        let same = 0;
+        const fieldNames: string[] = []; // rows[i] is the field fieldNames[i] (for the group headings)
+        const rows = Object.entries(draft.fields)
+          .filter(([name]) => wanted(name))
+          // A description only helps while the accused is unnamed.
+          .filter(
+            ([name]) =>
+              name !== "accusedDescription" ||
+              undisclosed.checked ||
+              !field("fullName").value.trim(),
+          )
+          .filter(([name, f]) => {
+            const match =
+              name !== "accusedDescription" &&
+              field(name).value.trim() === f.value;
+            if (match) same++;
+            return !match;
+          })
+          .map(([name, f]) => {
+            fieldNames.push(name);
+            if (name === "accusedDescription")
+              return item(
+                DRAFT_TITLES[name],
+                f.value,
+                f.quote,
+                f.source,
+                "Used as the working label - the name stays marked not disclosed.",
+                () => {
+                  setField("fullName", f.value);
+                  undisclosed.checked = true;
+                  syncName();
+                  markField("fullName", f.support ?? null);
+                },
+                f.support ?? null,
+              );
+            const current = field(name).value.trim();
+            const note =
+              [
+                name === "fullName" && undisclosed.checked
+                  ? "Name found - applying it marks the name as disclosed."
+                  : current && current !== f.value
+                    ? `Replaces your value "${current}".`
+                    : null,
+                name === "icNumber"
+                  ? "Check every digit against the page before ticking - an IC identifies one real person."
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" ") || null;
+            const row = item(
+              DRAFT_TITLES[name] ?? LABELS[name] ?? name,
+              DROPDOWNS.includes(name)
+                ? (ENUM_TEXT[f.value] ?? f.value)
+                : f.value,
+              f.quote,
+              f.source,
+              note,
+              () => {
+                setField(name, f.value);
+                if (name === "fullName" && undisclosed.checked) {
+                  undisclosed.checked = false;
+                  syncName();
+                }
+                markField(name, f.support ?? null);
+              },
+              f.support ?? null,
+            );
+            // An IC starts unticked: the owner confirms it digit by digit.
+            if (name === "icNumber")
+              picks[picks.length - 1].box.checked = false;
+            return row;
+          });
+        // Rows under headings in reading order: who, what they are charged with, the case, then the people around it.
+        const group = new Map<HTMLElement, string>();
+        rows.forEach((r, i) =>
+          group.set(r, ACCUSED_FIELDS.has(fieldNames[i]) ? "Accused" : "Case"),
+        );
+        const push = (g: string, li: HTMLLIElement) => {
+          group.set(li, g);
+          rows.push(li);
+        };
+
+        // Charges: one the form already has (same section of the same law) is updated, not added again - a
+        // follow-up usually changes its status (charged -> DNAA / convicted), date or sentence.
+        for (const c of only && !only.has("charges") ? [] : draft.charges) {
+          const row = chargeRows().find(
+            (li) =>
+              chargeKey(chargeInput(li, "charge").value) ===
+              chargeKey(c.charge),
+          );
+          const was = (k: string) =>
+            row ? chargeInput(row, k).value.trim() : "";
+          // Status and date follow the newer report; court/case no. and sentence only fill an empty box.
+          const changes = row
+            ? [
+                c.status !== (was("status") || "charged") &&
+                  `status ${CHARGE_TEXT[was("status") || "charged"]} -> ${CHARGE_TEXT[c.status]}`,
+                c.decidedOn &&
+                  c.decidedOn !== was("decidedOn") &&
+                  `decided on ${c.decidedOn}`,
+                c.caseNumber && !was("caseNumber") && "court + case no.",
+                c.sentence && !was("sentence") && "sentence",
+              ].filter((x): x is string => !!x)
+            : [];
+          if (row && !changes.length) {
+            same++; // nothing new about this charge
+            continue;
+          }
+          push(
+            "Charges",
+            item(
+              row ? "Charge - update" : "Charge",
+              [
+                c.charge,
+                CHARGE_TEXT[c.status] +
+                  (c.decidedOn ? ` (${c.decidedOn})` : ""),
+                c.caseNumber,
+                c.sentence,
+              ]
+                .filter(Boolean)
+                .join(" - "),
+              c.quote,
+              c.source,
+              row
+                ? `Already in your charges - updates: ${changes.join(", ")}.`
+                : ["convicted", "acquitted", "dnaa"].includes(c.status) &&
+                    !c.decidedOn
+                  ? "No date on the page - add the date of the decision before saving."
+                  : null,
+              () => {
+                // A new charge goes into the empty starting row when there is one.
+                const li =
+                  row ??
+                  chargeRows().find(
+                    (r) => !chargeInput(r, "charge").value.trim(),
+                  ) ??
+                  addCharge();
+                if (!row) chargeInput(li, "charge").value = c.charge;
+                chargeInput(li, "status").value = c.status;
+                if (c.decidedOn)
+                  chargeInput(li, "decidedOn").value = c.decidedOn;
+                if (c.caseNumber && !chargeInput(li, "caseNumber").value.trim())
+                  chargeInput(li, "caseNumber").value = c.caseNumber;
+                if (c.sentence && !chargeInput(li, "sentence").value.trim())
+                  chargeInput(li, "sentence").value = c.sentence;
+                showCharge(li);
+                markRow(li, c.support ?? null);
+              },
+              c.support ?? null,
+            ),
+          );
+        }
+
+        // A victim already in the list (same name) is filled in, not added again: a follow-up often brings only
+        // the IC or date of birth. Only the row's empty boxes are filled - the owner's own values stay.
+        const VICTIM_KEYS = [
+          "icNumber",
+          "dateOfBirth",
+          "age",
+          "outcome",
+          "notes",
+        ] as const;
+        const victimRow = (name: string) =>
+          [...victimList.querySelectorAll<HTMLElement>(":scope > li")].find(
+            (li) =>
+              (
+                li.querySelector('[name="victim.fullName"]') as HTMLInputElement
+              ).value
+                .trim()
+                .toLowerCase() === name.toLowerCase(),
+          );
+        const victimInput = (li: HTMLElement, k: string) =>
+          li.querySelector(`[name="victim.${k}"]`) as HTMLInputElement;
+        for (const v of draft.victims) {
+          const row = v.fullName ? victimRow(v.fullName) : undefined;
+          const fills = row
+            ? VICTIM_KEYS.filter(
+                (k) => v[k] != null && victimInput(row, k).value.trim() === "",
+              )
+            : [];
+          if (row && !fills.length) {
+            same++; // nothing new about this victim
+            continue;
+          }
+          const newIc = v.icNumber && (!row || fills.includes("icNumber"));
+          push(
+            "Victims",
+            item(
+              row ? "Victim - fill in" : "Victim",
+              [
+                v.fullName ?? "(no name)",
+                v.icNumber ? `IC ${v.icNumber}` : null,
+                v.dateOfBirth ? `born ${v.dateOfBirth}` : null,
+                v.age != null ? `${v.age} yrs` : null,
+                v.outcome ? OUTCOME_TEXT[v.outcome] : null,
+                v.notes,
+              ]
+                .filter(Boolean)
+                .join(", "),
+              v.quote,
+              v.source,
+              [
+                row
+                  ? `Already in your Victims list - fills only its empty ${fills
+                      .map((k) => LABELS[k] ?? k)
+                      .join(", ")
+                      .toLowerCase()}.`
+                  : null,
+                newIc
+                  ? "Has an IC number - check every digit against the page before ticking."
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" ") || null,
+              () => {
+                if (!row) {
+                  markRow(
+                    addVictim({
+                      fullName: v.fullName,
+                      icNumber: v.icNumber,
+                      dateOfBirth: v.dateOfBirth,
+                      age: v.age,
+                      outcome: v.outcome,
+                      notes: v.notes,
+                    }),
+                    v.support ?? null,
+                  );
+                  return;
+                }
+                for (const k of fills) victimInput(row, k).value = String(v[k]);
+                // Show the values in the Dropdown / DatePicker, then date of birth from the IC and age from it.
+                victimInput(row, "outcome").dispatchEvent(new Event("change"));
+                victimInput(row, "dateOfBirth").dispatchEvent(
+                  new Event("change"),
+                );
+                autoPerson(
+                  victimInput(row, "icNumber"),
+                  victimInput(row, "dateOfBirth"),
+                  victimInput(row, "age"),
+                )();
+                markRow(row, v.support ?? null);
+              },
+              v.support ?? null,
+            ),
+          );
+          if (newIc) picks[picks.length - 1].box.checked = false;
+        }
+        for (const l of draft.lawyers) {
+          const have = collectLawyers().some(
+            (x) => x.name.toLowerCase() === l.name.toLowerCase(),
+          );
+          push(
+            "Lawyers",
+            item(
+              "Lawyer",
+              [
+                l.name,
+                l.role === "prosecution"
+                  ? "prosecution"
+                  : l.role === "defence"
+                    ? "defence"
+                    : null,
+                l.firm,
+              ]
+                .filter(Boolean)
+                .join(", "),
+              l.quote,
+              l.source,
+              have ? "Already in your Lawyers list - adds a second row." : null,
+              () =>
+                markRow(
+                  addLawyer({ name: l.name, role: l.role, firm: l.firm }),
+                  l.support ?? null,
+                ),
+              l.support ?? null,
+            ),
+          );
+          if (have) picks[picks.length - 1].box.checked = false;
+        }
+        const haveDocs = new Set(courtDocs.list());
+        for (const d of only && !only.has("charges")
+          ? []
+          : draft.documentLinks) {
+          if (haveDocs.has(d.url)) continue;
+          push(
+            "Sources",
+            item(
+              "Court document",
+              d.text ||
+                decodeURIComponent(d.url.split("/").pop() || host(d.url)),
+              "",
+              d.url,
+              `Linked from ${host(d.source)} - looks like a judgment or court record. Open it before keeping it.`,
+              () => courtDocs.set([...courtDocs.list(), d.url].slice(0, 10)),
+            ),
+          );
+          picks[picks.length - 1].box.checked = false; // a guess from the link alone - opt in
+        }
+        // Search hits: offer the ones the draft used as new sources, so later checks read them too.
+        const cited = new Set(
+          [
+            ...Object.values(draft.fields),
+            ...draft.charges,
+            ...draft.victims,
+            ...draft.lawyers,
+          ].map((x) => x.source),
+        );
+        const pct = (p: number | null | undefined) =>
+          `${Math.round((p ?? 0) * 100)}%`;
+        const unused: string[] = [];
+        for (const src of draft.sources.filter(
+          (x) => x.found && x.ok && !x.dropped,
+        )) {
+          if (!cited.has(src.url)) {
+            unused.push(host(src.url));
+            continue;
+          }
+          push(
+            "Sources",
+            item(
+              "New source",
+              src.title || host(src.url),
+              src.url,
+              src.url,
+              "Found by the web search - adds it to Sources.",
+              () => {
+                const list = sourceList();
+                if (!list.includes(src.url))
+                  setSources([...list, src.url].slice(0, 10));
+              },
+            ),
+          );
+        }
+        const GROUPS = [
+          "Accused",
+          "Charges",
+          "Case",
+          "Victims",
+          "Lawyers",
+          "Sources",
+        ];
+        const boxOf = (r: HTMLElement) =>
+          r.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+        // Unticked from the start (weak quote, an IC, a guess) = read it first, like a row with a note.
+        for (const r of rows) if (!boxOf(r).checked) r.dataset.look = "";
+        groupBoxes = [];
+        items.replaceChildren(
+          ...GROUPS.flatMap((g) => {
+            const inGroup = rows.filter((r) => group.get(r) === g);
+            if (!inGroup.length) return [];
+            const h = document.createElement("li");
+            const label = document.createElement("label");
+            label.className =
+              "flex cursor-pointer items-center gap-2 pt-2 text-xs font-semibold tracking-wide text-gray-500 uppercase dark:text-gray-400";
+            const box = document.createElement("input");
+            box.type = "checkbox";
+            box.className = all.className;
+            const members = inGroup.map(boxOf);
+            box.addEventListener("change", () => {
+              for (const b of members) b.checked = box.checked;
+              countPicked();
+            });
+            groupBoxes.push({ box, members });
+            label.append(box, `${g} (${inGroup.length})`);
+            h.append(label);
+            return [h, ...inGroup];
+          }),
+        );
+        const look = rows.filter((r) => "look" in r.dataset).length;
+        summary.textContent = rows.length
+          ? [
+              `${rows.length} item(s) found`,
+              look
+                ? `${look} to check first (amber, unticked or with a note)`
+                : "",
+              same ? `${same} already in the form` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : "";
+        summary.hidden = !rows.length;
+        if (!rows.length)
+          items.textContent = same
+            ? `Nothing new - the ${same} value(s) these pages state are already in the form.`
+            : "Nothing could be confirmed from these pages - fill the form by hand.";
+        all.parentElement!.classList.toggle("hidden", !rows.length);
+        notes.replaceChildren(
+          ...[
+            ...draft.conflicts.map(
+              (c) => `Conflict (${LABELS[c.field] ?? c.field}): ${c.note}`,
+            ),
+            ...(draft.search
+              ? [
+                  draft.search.error
+                    ? `Web search failed (${draft.search.error}) - only your links were read.`
+                    : `Searched: ${draft.search.query}`,
+                ]
+              : []),
+            ...(unused.length
+              ? [
+                  `Search results with nothing for this case: ${unused.join(", ")}`,
+                ]
+              : []),
+            // Clef-flash relevance (advisory for your links; search pages under 50% same case were skipped).
+            ...draft.sources
+              .filter((s) => s.dropped === "other_case")
+              .map(
+                (s) =>
+                  `Skipped ${host(s.url)}: a different case (Clef: ${pct(s.relevance?.sameCase)} same case)`,
+              ),
+            ...(draft.sources.some((s) => s.dropped === "extra")
+              ? [
+                  `Not read by the AI (only the 3 closest search results are): ${draft.sources
+                    .filter((s) => s.dropped === "extra")
+                    .map((s) => host(s.url))
+                    .join(", ")}`,
+                ]
+              : []),
+            ...draft.sources
+              .filter(
+                (s) => !s.found && s.relevance && s.relevance.drunkCase < 0.5,
+              )
+              .map(
+                (s) =>
+                  `Check ${host(s.url)}: may not be a drunk-driving case (Clef: ${pct(s.relevance?.drunkCase)})`,
+              ),
+            ...draft.rejected.map(
+              (r) => `Dropped ${LABELS[r.field] ?? r.field}: ${r.reason}`,
+            ),
+            ...draft.sources
+              .filter((s) => !s.ok)
+              .map((s) => `Could not read ${host(s.url)}: ${s.error}`),
+          ].map((t) =>
+            Object.assign(document.createElement("li"), { textContent: t }),
+          ),
+        );
+        notesTitle.hidden = !notes.children.length;
+        setBusy(false);
+        countPicked();
+        if (!sheet.open) sheet.showModal(); // closed while waiting - the draft is ready now
+      } catch (error) {
+        setBusy(false);
+        // Stay open with the reason - closing hid it (and the 502's message) behind a toast.
+        body.classList.add("hidden");
+        failBox.hidden = false;
+        failMsg.textContent = formatErrorMessage(
+          error,
+          "Could not read the sources.",
+          {},
+        ).message;
+        const sources =
+          (
+            error as {
+              data?: { data?: { sources?: DrunkDriverDraft["sources"] } };
+            }
+          )?.data?.data?.sources ?? [];
+        failList.replaceChildren(
+          ...sources
+            .filter((x) => !x.ok)
+            .map((x) =>
+              Object.assign(document.createElement("li"), {
+                textContent: `${host(x.url)}: ${x.error}`,
+              }),
+            ),
+        );
+        fillBtn.disabled = true;
+        if (!sheet.open) sheet.showModal();
+      }
+    };
+
+    if (id) {
+      record = await drunkDriversService.getById(id).catch(() => null);
+      if (!record) {
+        toast({
+          type: "error",
+          title: "Not found",
+          message: "Record was not found.",
+        });
+        return;
+      }
+      for (const name of TEXT_FIELDS) field(name).value = record[name] ?? "";
+      undisclosed.checked = !record.nameDisclosed;
+      if (!record.nameDisclosed && record.fullName === "Belum didedahkan")
+        field("fullName").value = ""; // the API's default label - show the placeholder instead
+      setSources(record.sources);
+      courtDocs.set(record.courtDocuments);
+      field("alcoholReading").value =
+        record.alcoholReading == null ? "" : String(record.alcoholReading);
+      field("licenceDisqualifiedMonths").value =
+        record.licenceDisqualifiedMonths == null
+          ? ""
+          : String(record.licenceDisqualifiedMonths);
+      record.lawyers.forEach((l) => addLawyer(l));
+      for (const name of DROPDOWNS)
+        field(name).dispatchEvent(new Event("change")); // show the option label
+      for (const el of form.querySelectorAll<HTMLInputElement>(
+        "[data-datepicker] > input[type=hidden]",
+      ))
+        el.dispatchEvent(new Event("change")); // DatePicker shows the loaded date
+      field("age").value = record.age == null ? "" : String(record.age);
+      record.victims.forEach((v) => addVictim(v));
+      record.charges.forEach((c) => addCharge(c));
+      updateHints();
+      driverAuto();
+      field("published").checked = record.published;
+    }
+    if (!chargeRows().length) addCharge(); // one empty row to start from
+    syncName(); // after the record is loaded (label, required, publish lock)
+    const guard = setupFormGuard(form);
+
+    // Delete (saved records only) - same call as the list's delete; photos go with the record.
+    const deleteBtn = document.getElementById("dd-delete") as HTMLButtonElement;
+    deleteBtn.hidden = !id;
+    deleteBtn.addEventListener("click", async () => {
+      if (!id) return;
+      const ok = await confirmDialog({
+        title: "Delete record",
+        message: `Delete ${record?.fullName ?? "this record"} and ${record?.photos.length ?? 0} photo(s)? This cannot be undone.`,
+        confirmText: "Delete",
+        cancelText: "Cancel",
+        variant: "danger",
+      });
+      if (!ok) return;
+      deleteBtn.disabled = true;
+      try {
+        await drunkDriversService.remove(id);
+        guard.updateInitialState(); // no "unsaved changes" prompt on the way out
+        window.location.href = "/admin/crime/drunk-drivers";
+      } catch {
+        deleteBtn.disabled = false;
+        toast({
+          type: "error",
+          title: "Delete failed",
+          message: "Failed to delete the record.",
+        });
+      }
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const lines = errors.check();
+      if (lines) {
+        toast({
+          type: "error",
+          title: `Check ${lines.length} field(s)`,
+          message: lines.join("\n"),
+        });
+        return;
+      }
+      submit.disabled = true;
+      const fd = new FormData(form);
+      const text = (name: string) => normalizeOptionalText(fd.get(name) ?? "");
+      const payload: DrunkDriverPayload = {
+        fullName: text("fullName") ?? "",
+        nameDisclosed: !fd.has("nameUndisclosed"),
+        icNumber: text("icNumber"),
+        dateOfBirth: text("dateOfBirth"),
+        age: numberOrNull(String(fd.get("age") ?? "")),
+        incidentDate: text("incidentDate"),
+        location: text("location"),
+        details: text("details"),
+        charges: collectCharges(),
+        caseStatus: text("caseStatus") as DrunkDriverPayload["caseStatus"],
+        appealStatus: text(
+          "appealStatus",
+        ) as DrunkDriverPayload["appealStatus"],
+        appealDecidedOn: text("appealDecidedOn"),
+        appealNotes: text("appealNotes"),
+        courtDocuments: courtDocs.list(),
+        alcoholTest: text("alcoholTest") as DrunkDriverPayload["alcoholTest"],
+        alcoholReading: numberOrNull(String(fd.get("alcoholReading") ?? "")),
+        licenceDisqualifiedMonths: numberOrNull(
+          String(fd.get("licenceDisqualifiedMonths") ?? ""),
+        ),
+        licenceDisqualifiedFrom: text("licenceDisqualifiedFrom"),
+        lawyers: collectLawyers(),
+        lastCheckedOn: text("lastCheckedOn"),
+        sources: sourceList(),
+        victims: collectVictims(),
+        published: fd.has("published"),
+      };
+      try {
+        const saved = id
+          ? await drunkDriversService.update(id, payload)
+          : await drunkDriversService.create(payload);
+        if (!saved) throw new Error("Save failed");
+        guard.updateInitialState();
+        const created = !id;
+        id = saved.id;
+        record = saved;
+        if (created) history.replaceState(history.state, "", `?id=${id}`);
+        deleteBtn.hidden = false;
+        // <EvidencePhotos> uploads any photos picked before the first save.
+        window.dispatchEvent(new CustomEvent("dd:saved", { detail: { id } }));
+        toast({
+          type: "success",
+          title: "Saved",
+          message: created
+            ? "Saved - photos you picked are uploading."
+            : "Record updated.",
+        });
+      } catch (error) {
+        const lines = errors.fromApi(error);
+        if (!lines) {
+          toast({
+            type: "error",
+            title: "Save failed",
+            message: formatErrorMessage(error, "Failed to save.", LABELS)
+              .message,
+          });
+          return;
+        }
+        toast({
+          type: "error",
+          title: "Save failed",
+          message: lines.join("\n"),
+        });
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
+  document.addEventListener("astro:page-load", initPage);
+</script>
+
+<style>
+  .dd-sheet {
+    margin: 0 0 0 auto;
+    height: 100dvh;
+    max-height: 100dvh;
+    width: 100%;
+    max-width: 28rem;
+    padding: 0;
+    background: var(--color-white);
+    box-shadow: 0 0 40px rgb(0 0 0 / 0.2);
+  }
+  :global(.dark) .dd-sheet {
+    background: var(--color-gray-950);
+    color: var(--color-gray-100);
+  }
+  .dd-sheet::backdrop {
+    background: rgb(0 0 0 / 0.4);
+  }
+  .dd-shimmer {
+    background: linear-gradient(
+      90deg,
+      rgb(127 127 127 / 0.08) 25%,
+      rgb(14 165 233 / 0.15) 50%,
+      rgb(127 127 127 / 0.08) 75%
+    );
+    background-size: 200% 100%;
+    animation: dd-shimmer 1.4s linear infinite;
+  }
+  @keyframes dd-shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .dd-sheet[open] {
+      animation: dd-slide 0.25s ease-out;
+    }
+    .dd-sheet[open]::backdrop {
+      animation: dd-fade 0.25s ease-out;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .dd-shimmer {
+      animation: none;
+    }
+  }
+  @keyframes dd-slide {
+    from {
+      transform: translateX(100%);
+    }
+  }
+  @keyframes dd-fade {
+    from {
+      opacity: 0;
+    }
+  }
+</style>

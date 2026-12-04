@@ -16,7 +16,7 @@
 | Concern | Repo | Path |
 |---|---|---|
 | Frontend (Astro + React island + family-chart) | `portfolio-astro` | `/Users/hafiz/Developments/portfolio-astro` |
-| Backend (Hono + Workers + D1 + KV) | `hono-workers` | `/Users/hafiz/Developments/hono-workers` |
+| Backend (Hono + Workers + D1) | `hono-workers` | `/Users/hafiz/Developments/hono-workers` |
 
 These docs live in the **frontend** repo (`docs/brain`, `docs/architecture`) but describe
 **both** sides. Backend file paths below are relative to the `hono-workers` repo.
@@ -93,9 +93,10 @@ Children: `FamilyToolbar`, `FamilyTreeCanvas` (tree only - the public List view 
 
 - Dynamically `import("family-chart")`, `createChart(container, data)`, `setCardHtml()` with `imageCircleRect`, avatar field, `[["label"],["birthday"]]` display.
 - **Real d3 zoom** via `f3.handlers.manualZoom({ amount, svg, transition_time })` and `f3.handlers.zoomTo(svg, 1)` - **not** fake card-spacing. (✅ both handlers confirmed to exist in the installed package types.)
-- Exposed `FamilyChartApi`: `setMain`, `zoomIn` (×1.25), `zoomOut` (×0.8), `fit`, `resetView` (zoomTo 1 + fit), `centerMain` (`main_to_middle`), `setOrientation`.
+- Exposed `FamilyChartApi`: `zoomIn` (×1.25), `zoomOut` (×0.8), `fit`, `resetView` (zoomTo 1 + fit), `centerMain` (`main_to_middle`), `setOrientation`. Selecting a card only reports the id via `onSelect`; the `mainId` effect is the single place that re-centers.
 - **Reduced motion**: `prefersReducedMotion()` → `transitionTime = 0` (✅ respected).
-- Init effect deps: `[ancestryDepth, data, progenyDepth, showSiblings]` (callbacks held in refs so they don't re-init). A separate effect re-centers when `mainId` changes.
+- **Read-only placeholders**: `setSingleParentEmptyCard(false)` - the library's "ADD" cards never render (public cannot add people). `initialView` is `"fit"` (default) or `"center"` (opens on the main person at 1:1; used by `/salasilah-rasulullah`).
+- Init effect deps: `[ancestryDepth, data, initialView, progenyDepth]` (callbacks held in refs so they don't re-init). A separate effect re-centers when `mainId` changes.
 - **Cleanup**: sets `destroyed`, nulls refs, `onApiReady(null)`, `container.innerHTML = ""`. No `chart.destroy()` exists in the lib; clearing the container removes the SVG and its listeners.
 
 `FamilyTreeCanvas.tsx` is the thin wrapper: `role="application"` with an aria-label telling
@@ -137,13 +138,11 @@ the whitelist fields; 69 living people all year-only birth + null death; 8 decea
 no `notes`, `metadata`, `firstName`, `lastName`, `treeId`, relationship `id`/`isPrimary`/dates,
 `createdByUserId`, or timestamps present.
 
-⚠️ **RED FLAG - backend does not sanitize.** The public API
-(`GET /api/v1/family/:slug`, `/family`, `/family/person/:id`) returns **full** rows: `notes`,
-`metadata`, `firstName`, `lastName`, `treeId`, **full living birthdates**, relationship
-`id`/`isPrimary`/`startDate`/`endDate`/`notes`, and timestamps. The only gate is `is_public = 1`
-on the tree. So the whitelist protects the **rendered page**, *not* anyone who calls the API
-directly. Treat moving sanitization (or a parallel public DTO) into the backend as the highest-value
-future privacy improvement. **Do not assume the API is privacy-safe.**
+✅ **Backend sanitizes too** (`hono-workers` `src/services/family-public-dto.ts`, allow-list).
+Verified in production 2026-10-17: `GET /api/v1/family/:slug` and `/family/person/:id` return only
+the person fields above (living birth dates not full) and relationships as `personId` /
+`relatedPersonId` / `relationshipType`. Keep the frontend whitelist anyway - two layers, and a
+backend regression must not reach the page.
 
 ## 8. Year handling (`family-format.ts`)
 
@@ -178,25 +177,26 @@ cross-tree person *missing* a `globalKey` appears twice until the key is backfil
 | Island root | `FamilyExplorer.tsx` | `FamilyTreeBuilder.tsx` (new/edit) / `FamilyTreesTable.tsx` (index) |
 | Chart | `useFamilyChart.ts` + `FamilyTreeCanvas.tsx` | `FamilyTreeChart.tsx` (legacy) |
 | Data | sanitized `PublicFamilyTreeDetail` | full `FamilyTreeDetail` (auth) |
-| Controls | props/state (`apiRef`) | **window events** (`family:set-main`, `family:on-main-changed`, `family:on-spouses`, `family:zoom-in/out`, `family:fit`, `family:center-main`, `family:set-orientation`) |
+| Controls | props/state (`apiRef`) | **window events** (`family:set-main`, `family:fit`, `family:center-main`, `family:set-orientation`) |
 | Editing | none (read-only) | inline add/edit relatives via `chart.editTree()` |
 
-`FamilyTreeChart.tsx` is **shared/legacy** and still used by admin. It now uses the shared
-`buildChartData` and **real `manualZoom`**. `enableCrossTreeNavigation` is a **deprecated no-op**
-kept for prop compatibility (the old public cross-tree N+1 fetch storm was removed). The admin chart
-was deliberately **not** migrated onto the public hook to avoid regressing the inline builder.
+`FamilyTreeChart.tsx` is **admin-only/legacy**. It uses the shared `buildChartData`. The old
+`enableCrossTreeNavigation` no-op prop, the unread `window.familyChartApi` global, the event-only
+spouse toggle (`family:on-spouses`), and programmatic zoom were removed (2026-10-29) - nothing in
+the app ever consumed them. The admin chart was deliberately **not** migrated onto the public hook
+to avoid regressing the inline builder.
 
 ## 11. Backend shape (hono-workers)
 
 - **Public routes** `src/routes/v1/public/family.ts`: `GET /` (list), `GET /person/:id`,
-  `GET /trees-by-global/:key`, `GET /:slug` (detail). KV cache: `family_trees:list` and
+  `GET /trees-by-global/:key`, `GET /:slug` (detail). In-isolate cache (no KV since 2026-10-09): `family_trees:list` and
   `family_tree_detail:${slug}` (TTL 120s); HTTP `Cache-Control: public, max-age=60,
   stale-while-revalidate=600`. Bypass with `?noCache=1` or `Cache-Control: no-cache`. Malformed
   cache entries are purged, never 500.
 - **Owner routes** `src/routes/v1/owner/family.ts`: all behind `jwtAuth + requireAdmin()`. CRUD for
   trees/people/relationships.
 - **Service** `src/services/family.ts`: `FamilyService` implements both `PublicFamilyService` and
-  `AdminFamilyService`. Public reads only gate on `is_public = 1`; **no field-level filtering** (see §7).
+  `AdminFamilyService`. Public reads gate on `is_public = 1`, then go through `family-public-dto.ts` (allow-list, see §7).
 - **Validators** `src/validators/family.ts`: Zod `.strict()`. **`globalKey` is NOT a field** → it
   cannot be set/changed through the admin API or builder UI.
 - **Schema** `src/database/migrations/006_family_chart.sql`: `family_trees`, `family_people`,

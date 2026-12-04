@@ -1,36 +1,40 @@
 ---
 import { X } from "lucide-react";
+// Inline (not bundled) so it re-runs on every ClientRouter swap; hashed in the CSP by astro.config.ts.
+import alertToast from "../../scripts/inline/alert-toast.js?raw";
 const { id = "ui-alert" } = Astro.props;
 const alertId = id;
 ---
 
+<!-- Top-right: bottom-right sat on top of the forms' Save buttons. -->
 <div
   id={alertId}
-  class="fixed bottom-6 right-6 z-50 hidden opacity-0 translate-y-2 transition-all duration-300"
+  class="fixed top-[calc(1.5rem+env(safe-area-inset-top))] right-4 z-50 sm:right-6 hidden opacity-0 -translate-y-2 transition-all duration-300"
   role="alert"
   aria-live="polite"
 >
   <div
     data-alert-panel
-    class="min-w-70 max-w-90 rounded-xl border border-gray-950/10 bg-white px-5 py-4 shadow-lg dark:border-white/10 dark:bg-gray-900"
+    class="w-90 max-w-[calc(100vw-3rem)] rounded-xl border border-gray-950/10 bg-white px-5 py-4 shadow-lg dark:border-white/10 dark:bg-gray-900"
   >
     <div class="flex items-start gap-3">
       <div
         data-alert-icon
-        class="mt-0.5 rounded-full border px-2 py-0.5 font-mono text-[10px]/5 font-medium uppercase tracking-wider"
+        class="mt-0.5 shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px]/5 font-medium uppercase tracking-wider"
       >
         INFO
       </div>
-      <div class="flex-1">
+      <!-- min-w-0: lets long words (links, error codes) wrap instead of pushing out of the panel. -->
+      <div class="min-w-0 flex-1">
         <p
           data-alert-title
-          class="text-sm font-semibold text-gray-950 dark:text-white"
+          class="text-sm font-semibold text-gray-950 wrap-break-word dark:text-white"
         >
           Notification
         </p>
         <p
           data-alert-message
-          class="text-sm text-gray-500 dark:text-gray-400 mt-1"
+          class="mt-1 max-h-48 overflow-y-auto text-sm whitespace-pre-line text-gray-500 wrap-break-word dark:text-gray-400"
         >
           Action completed.
         </p>
@@ -38,7 +42,7 @@ const alertId = id;
       <button
         type="button"
         data-alert-close
-        class="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
+        class="shrink-0 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
         aria-label="Dismiss"
       >
         <X className="w-4 h-4" />
@@ -47,86 +51,4 @@ const alertId = id;
   </div>
 </div>
 
-<script is:inline define:vars={{ alertId }}>
-  const root = document.getElementById(alertId);
-  if (root) {
-    const panel = root.querySelector("[data-alert-panel]");
-    const icon = root.querySelector("[data-alert-icon]");
-    const titleEl = root.querySelector("[data-alert-title]");
-    const messageEl = root.querySelector("[data-alert-message]");
-    const closeBtn = root.querySelector("[data-alert-close]");
-
-    const panelVariants = {
-      success: ["border-emerald-500/40"],
-      error: ["border-red-500/40"],
-      warning: ["border-amber-400/40"],
-      info: ["border-sky-400/40"],
-    };
-
-    const iconVariants = {
-      success: [
-        "border-emerald-500/40",
-        "text-emerald-600",
-        "dark:text-emerald-400",
-      ],
-      error: ["border-red-500/40", "text-red-600", "dark:text-red-400"],
-      warning: ["border-amber-400/40", "text-amber-700", "dark:text-amber-300"],
-      info: ["border-sky-400/40", "text-sky-600", "dark:text-sky-300"],
-    };
-
-    const allPanelClasses = Object.values(panelVariants).flat();
-    const allIconClasses = Object.values(iconVariants).flat();
-
-    let hideTimer = null;
-
-    const hide = () => {
-      if (hideTimer) {
-        clearTimeout(hideTimer);
-        hideTimer = null;
-      }
-      root.classList.remove("opacity-100", "translate-y-0");
-      root.classList.add("opacity-0", "translate-y-2");
-      window.setTimeout(() => {
-        root.classList.add("hidden");
-      }, 240);
-    };
-
-    const show = (options = {}) => {
-      const {
-        type = "info",
-        title = "Notification",
-        message = "Action completed.",
-        duration = 2200,
-      } = options;
-
-      if (panel) {
-        panel.classList.remove(...allPanelClasses);
-        panel.classList.add(...(panelVariants[type] || panelVariants.info));
-      }
-
-      if (icon) {
-        icon.classList.remove(...allIconClasses);
-        icon.classList.add(...(iconVariants[type] || iconVariants.info));
-        icon.textContent = type.toUpperCase();
-      }
-
-      if (titleEl) titleEl.textContent = title;
-      if (messageEl) messageEl.textContent = message;
-
-      root.classList.remove("hidden", "opacity-0", "translate-y-2");
-      root.classList.add("opacity-100", "translate-y-0");
-
-      if (duration > 0) {
-        if (hideTimer) clearTimeout(hideTimer);
-        hideTimer = window.setTimeout(hide, duration);
-      }
-    };
-
-    if (closeBtn) {
-      closeBtn.addEventListener("click", hide);
-    }
-
-    window.__uiAlerts = window.__uiAlerts || {};
-    window.__uiAlerts[alertId] = { show, hide };
-  }
-</script>
+<script is:inline data-alert-id={alertId} set:html={alertToast} />

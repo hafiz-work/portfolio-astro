@@ -1,5 +1,5 @@
 ---
-import { RESUME_URL } from "../../lib/constants";
+import { CONTACT_EMAIL, RESUME_URL } from "../../lib/constants";
 const currentYear = new Date().getFullYear();
 
 type FooterLink = {
@@ -17,6 +17,8 @@ const columns: { title: string; links: FooterLink[] }[] = [
         links: [
             { text: "About", href: "/#about" },
             { text: "Projects", href: "/projects" },
+            // Small apps (Waktu Solat, …). Footer-only until there are enough for a section.
+            { text: "Showcase", href: "/showcase" },
             { text: "Experience", href: "/#experience" },
             { text: "Contact", href: "/#contact" },
         ],
@@ -46,7 +48,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
                 href: "https://www.linkedin.com/in/hafizbahtiar/",
                 external: true,
             },
-            { text: "Email", href: "mailto:hafiz@hafizbahtiar.com" },
+            { text: "Email", href: `mailto:${CONTACT_EMAIL}` },
         ],
     },
 ];
@@ -84,7 +86,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
                                                 : undefined
                                         }
                                         data-source={link.source}
-                                        class="text-sm/6 text-gray-700 transition-colors hover:text-gray-950 dark:text-gray-400 dark:hover:text-white"
+                                        class="link-reveal text-sm/6 text-gray-700 transition-colors hover:text-gray-950 dark:text-gray-400 dark:hover:text-white"
                                     >
                                         {link.text}
                                     </a>
@@ -217,7 +219,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
         @apply absolute top-0.75 left-0.75 size-7 sm:size-6.5 rounded-full bg-white shadow-sm ring-1 ring-gray-950/10 dark:bg-gray-700 dark:ring-transparent;
         --i: 0;
         transform: translateX(calc(var(--i) * (100% + 0.125rem)));
-        transition: transform 380ms cubic-bezier(0.34, 1.3, 0.64, 1);
+        transition: transform 280ms cubic-bezier(0.34, 1.15, 0.64, 1);
     }
     #theme-switcher:has([data-theme-value="light"][aria-checked="true"])
         .theme-thumb {
@@ -236,70 +238,17 @@ const columns: { title: string; links: FooterLink[] }[] = [
 </style>
 
 <script>
-    // Theme preference: "system" = no localStorage key (CoreLayout's init
-    // script then follows prefers-color-scheme), else "light" / "dark".
-    type Pref = "system" | "light" | "dark";
+    import { apply, readPref, setPref, type ThemePref } from "../../lib/theme";
 
-    const readPref = (): Pref => {
-        try {
-            const v = localStorage.getItem("theme");
-            return v === "light" || v === "dark" ? v : "system";
-        } catch {
-            return "system";
-        }
-    };
-
-    const isDarkFor = (pref: Pref) =>
-        pref === "dark" ||
-        (pref === "system" &&
-            window.matchMedia("(prefers-color-scheme: dark)").matches);
-
-    const applyPref = (pref: Pref) => {
-        document.documentElement.classList.toggle("dark", isDarkFor(pref));
-    };
-
-    // New theme wipes in from the bottom edge up (View Transitions API).
-    // Falls back to an instant swap without VT support or with reduced motion.
-    const switchTheme = (pref: Pref) => {
-        const html = document.documentElement;
-        const changes = html.classList.contains("dark") !== isDarkFor(pref);
-        const reduced = window.matchMedia(
-            "(prefers-reduced-motion: reduce)",
-        ).matches;
-        if (
-            !changes ||
-            reduced ||
-            typeof document.startViewTransition !== "function"
-        ) {
-            applyPref(pref);
-            return;
-        }
-        html.setAttribute("data-theme-switching", "");
-        const vt = document.startViewTransition(() => applyPref(pref));
-        vt.ready
-            .then(() =>
-                html.animate(
-                    { clipPath: ["inset(100% 0 0 0)", "inset(0 0 0 0)"] },
-                    {
-                        duration: 650,
-                        easing: "cubic-bezier(0.65, 0, 0.35, 1)",
-                        pseudoElement: "::view-transition-new(root)",
-                    },
-                ),
-            )
-            .catch(() => {});
-        vt.finished.finally(() => html.removeAttribute("data-theme-switching"));
-    };
+    let themeController: AbortController | null = null;
 
     const initThemeSwitcher = () => {
         const root = document.getElementById("theme-switcher");
         if (!root) return;
 
-        const existing = (window as any).__themeSwitcherController;
-        if (existing) existing.abort();
-        const controller = new AbortController();
-        (window as any).__themeSwitcherController = controller;
-        const { signal } = controller;
+        themeController?.abort();
+        themeController = new AbortController();
+        const { signal } = themeController;
 
         const buttons =
             root.querySelectorAll<HTMLButtonElement>("[data-theme-value]");
@@ -317,15 +266,8 @@ const columns: { title: string; links: FooterLink[] }[] = [
             button.addEventListener(
                 "click",
                 () => {
-                    const pref = button.dataset.themeValue as Pref;
-                    try {
-                        if (pref === "system") localStorage.removeItem("theme");
-                        else localStorage.setItem("theme", pref);
-                    } catch {
-                        /* storage blocked - still apply for this page */
-                    }
+                    setPref(button.dataset.themeValue as ThemePref);
                     sync();
-                    switchTheme(pref);
                 },
                 { signal },
             );
@@ -335,7 +277,7 @@ const columns: { title: string; links: FooterLink[] }[] = [
         window.matchMedia("(prefers-color-scheme: dark)").addEventListener(
             "change",
             () => {
-                if (readPref() === "system") applyPref("system");
+                if (readPref() === "system") apply("system");
             },
             { signal },
         );

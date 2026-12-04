@@ -357,8 +357,8 @@ Template copy map:
 
 | Field | Control | Rules |
 |---|---|---|
-| Quote text | `<textarea name="text" required>` | 1-500 chars; red `*` |
-| Author | `<input name="author" required>` | 1-120 chars; red `*` |
+| Quote text | `<textarea name="text" required>` | 1-500 chars; red `*` comes from the global `label:has(+ :required)` rule - never add one manually |
+| Author | `<input name="author" required>` | 1-120 chars (auto red `*`) |
 | Source | `<input name="source">` + `admin-help` | optional, ≤120; empty → `null` |
 | Tags | `MultiDropdown` (`name="tagIds"`, `values` = ids) | optional; many; options are all tags, label `${name} · ${categoryLabel}` |
 
@@ -392,7 +392,7 @@ Template copy map:
 | `Navbar.astro` | add `{ text: "Quotes", href: "/quotes", reload: false, spy: "quotes" }` after Blog; extend the active-link check with a `/quotes` branch (mirrors the `/blog` branch) |
 | `Footer.astro` | "Writing" column: add `{ text: "Quotes", href: "/quotes" }` |
 | `CommandPalette.astro` | Pages: add `{ label: "Quotes", hint: "/quotes", href: "/quotes", keywords: "quotes sayings anime books history" }` |
-| `astro.config.mjs` | none |
+| `astro.config.ts` | none |
 | `src/middleware.ts` | none - the `/admin/*` guard already covers both admin routes |
 
 `Quote` and `Tags` icons exist in lucide-react (same import block as the other sidebar icons).

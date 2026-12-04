@@ -1,7 +1,9 @@
 ---
 export const prerender = false;
+import TechHeading from "../../components/layout/TechHeading.astro";
 import PublicLayout from "../../layouts/PublicLayout.astro";
 import { getPublicPosts } from "../../lib/public-content";
+import { profileHref } from "../../lib/username";
 
 // Mirrors tailwindcss.com/blog: big title + lead on hairline rows, then one
 // row per post - [date | divider | title, excerpt, read more] - with spacer
@@ -26,12 +28,17 @@ const formatDate = (value: string) =>
   title="Blog | Hafiz Bahtiar"
   description="Notes on backend systems, Flutter, and shipping production software."
 >
-  <div class="relative mx-auto mt-24 max-lg:max-w-2xl">
+  <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
     <div class="line-y">
       <h1
-        class="mx-2 text-6xl tracking-tighter text-balance sm:text-7xl lg:text-8xl"
+        class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl"
       >
-        Latest Updates
+        <TechHeading
+          text="Latest Updates"
+          fontSize={96}
+          fontWeight={400}
+          box="-my-12 h-48"
+        />
       </h1>
     </div>
     <div class="line-y mt-10">
@@ -43,7 +50,7 @@ const formatDate = (value: string) =>
 
     {
       posts.length > 0 ? (
-        <div class="mt-12 mb-46 grid grid-cols-1 lg:grid-cols-[24rem_2.5rem_minmax(0,1fr)]">
+        <div class="mt-12 mb-16 sm:mb-46 grid grid-cols-1 lg:grid-cols-[24rem_2.5rem_minmax(0,1fr)]">
           {posts.map((post, i) => {
             const date = formatDate(post.publishedDate ?? post.createdAt);
             return (
@@ -60,6 +67,18 @@ const formatDate = (value: string) =>
                       <div class="mb-4 font-mono text-sm/6 font-medium tracking-widest text-gray-500 uppercase lg:hidden">
                         {date}
                       </div>
+                      {post.authorName && (
+                        <p class="mb-2 text-sm/6 text-gray-500 dark:text-gray-400">
+                          by{" "}
+                          {profileHref(post.authorUsername) ? (
+                            <a href={profileHref(post.authorUsername)} class="font-medium text-gray-950 hover:text-sky-600 dark:text-white dark:hover:text-sky-400">
+                              {post.authorName}
+                            </a>
+                          ) : (
+                            post.authorName
+                          )}
+                        </p>
+                      )}
                       <a class="font-semibold" href={`/blog/${post.slug}`}>
                         {post.title}
                       </a>
@@ -91,7 +110,7 @@ const formatDate = (value: string) =>
           })}
         </div>
       ) : (
-        <div class="line-y mt-12 mb-46">
+        <div class="line-y mt-12 mb-16 sm:mb-46">
           <p class="mx-2 text-sm/7 text-gray-600 dark:text-gray-400">
             First posts are on the way. Meanwhile,{" "}
             <a

@@ -1,5 +1,6 @@
 {
   "compilerOptions": {
+    "jsx": "preserve",
     "paths": {
       "@/*": [
         "./src/*"
@@ -12,6 +13,8 @@
     "**/*"
   ],
   "exclude": [
-    "dist"
+    "dist",
+    "scripts",
+    "public/sw.js"
   ]
 }

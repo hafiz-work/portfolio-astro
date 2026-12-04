@@ -158,16 +158,19 @@ type MapProps = {
   onViewportChange?: (viewport: MapViewport) => void;
   /** Fired once when the map has loaded its initial style and is ready for layer operations. */
   onLoad?: () => void;
+  /** Text shown in place of the map when WebGL is unavailable. */
+  fallbackLabel?: string;
 } & Omit<MapLibreGL.MapOptions, "container" | "style">;
 
 type MapRef = MapLibreGL.Map;
 
+// Skeleton over the map box until MapLibre has loaded its style.
 const DefaultLoader = () => (
-  <div className="absolute inset-0 flex items-center justify-center">
+  <div className="absolute inset-0 flex items-center justify-center bg-gray-100 motion-safe:animate-pulse dark:bg-gray-900" aria-hidden="true">
     <div className="flex gap-1">
-      <span className="size-1.5 rounded-full bg-gray-400/60 animate-pulse" />
-      <span className="size-1.5 rounded-full bg-gray-400/60 animate-pulse [animation-delay:150ms]" />
-      <span className="size-1.5 rounded-full bg-gray-400/60 animate-pulse [animation-delay:300ms]" />
+      <span className="size-1.5 rounded-full bg-gray-400/60" />
+      <span className="size-1.5 rounded-full bg-gray-400/60" />
+      <span className="size-1.5 rounded-full bg-gray-400/60" />
     </div>
   </div>
 );
@@ -182,6 +185,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
     viewport,
     onViewportChange,
     onLoad,
+    fallbackLabel = "Kuala Lumpur, Malaysia",
     ...props
   },
   ref
@@ -229,7 +233,9 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
       map = new MapLibreGL.Map({
         container: containerRef.current,
         style: initialStyle,
-        renderWorldCopies: false,
+        // Wrap around the antimeridian, so the Pacific can be crossed (Malaysia -> the
+        // Americas) instead of hitting the 180-degree edge. Callers can override via props.
+        renderWorldCopies: true,
         attributionControl: {
           compact: true,
         },
@@ -344,7 +350,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
         {initFailed ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-gray-400 dark:text-gray-500">
             <MapPin className="w-5 h-5" aria-hidden="true" />
-            <span className="text-xs font-medium">Kuala Lumpur, Malaysia</span>
+            <span className="text-xs font-medium">{fallbackLabel}</span>
           </div>
         ) : (
           !isLoaded && <DefaultLoader />
@@ -390,6 +396,8 @@ type MapMarkerProps = {
   onDrag?: (lngLat: { lng: number; lat: number }) => void;
   /** Callback when marker drag ends (requires draggable: true) */
   onDragEnd?: (lngLat: { lng: number; lat: number }) => void;
+  /** Glide to a new position over this many ms instead of jumping (live vehicles). Off under reduced motion. */
+  moveDuration?: number;
 } & Omit<MarkerOptions, "element">;
 
 function MapMarker({
@@ -403,6 +411,7 @@ function MapMarker({
   onDrag,
   onDragEnd,
   draggable = false,
+  moveDuration = 0,
   ...markerOptions
 }: MapMarkerProps) {
   const { map } = useMap();
@@ -479,13 +488,28 @@ function MapMarker({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map]);
 
+  // Position: jump, or glide (ease-out) from wherever the marker is now.
+  const moveFrame = useRef(0);
   useLayoutEffect(() => {
-    if (
-      marker.getLngLat().lng !== longitude ||
-      marker.getLngLat().lat !== latitude
-    ) {
+    const from = marker.getLngLat();
+    if (from.lng === longitude && from.lat === latitude) return;
+    cancelAnimationFrame(moveFrame.current);
+    if (!moveDuration || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       marker.setLngLat([longitude, latitude]);
+      return;
     }
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / moveDuration);
+      const e = t * (2 - t);
+      marker.setLngLat([from.lng + (longitude - from.lng) * e, from.lat + (latitude - from.lat) * e]);
+      if (t < 1) moveFrame.current = requestAnimationFrame(step);
+    };
+    moveFrame.current = requestAnimationFrame(step);
+  }, [marker, longitude, latitude, moveDuration]);
+  useEffect(() => () => cancelAnimationFrame(moveFrame.current), []);
+
+  useLayoutEffect(() => {
     if (marker.isDraggable() !== draggable) {
       marker.setDraggable(draggable);
     }
@@ -541,6 +565,13 @@ function DefaultMarkerIcon() {
   );
 }
 
+/** Control labels; `lang="ms"` for Malay pages (like MapThemeToggle). */
+type MapLang = "en" | "ms";
+const MAP_LABELS = {
+  en: { close: "Close popup", zoomIn: "Zoom in", zoomOut: "Zoom out", locate: "Find my location", fullscreen: "Toggle fullscreen", north: "Reset bearing to north" },
+  ms: { close: "Tutup", zoomIn: "Zum masuk", zoomOut: "Zum keluar", locate: "Cari lokasi saya", fullscreen: "Skrin penuh", north: "Hadap utara semula" },
+} as const;
+
 type MarkerPopupProps = {
   /** Popup content */
   children: ReactNode;
@@ -548,12 +579,14 @@ type MarkerPopupProps = {
   className?: string;
   /** Show a close button in the popup (default: false) */
   closeButton?: boolean;
+  lang?: MapLang;
 } & Omit<PopupOptions, "className" | "closeButton">;
 
 function MarkerPopup({
   children,
   className,
   closeButton = false,
+  lang = "en",
   ...popupOptions
 }: MarkerPopupProps) {
   const { marker, map } = useMarkerContext();
@@ -603,7 +636,7 @@ function MarkerPopup({
   return createPortal(
     <div
       className={cn(
-        "relative rounded-md border p-3 shadow-md animate-in fade-in-0 zoom-in-95",
+        "relative rounded-md border border-gray-950/10 bg-white p-3 text-gray-950 shadow-md animate-in fade-in-0 zoom-in-95 dark:border-white/10 dark:bg-gray-900 dark:text-white",
         className
       )}
     >
@@ -612,10 +645,9 @@ function MarkerPopup({
           type="button"
           onClick={handleClose}
           className="absolute top-1 right-1 z-10 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-offset-2"
-          aria-label="Close popup"
+          aria-label={MAP_LABELS[lang].close}
         >
           <X className="h-4 w-4" />
-          <span className="sr-only">Close</span>
         </button>
       )}
       {children}
@@ -689,7 +721,7 @@ function MarkerTooltip({
   return createPortal(
     <div
       className={cn(
-        "rounded-md px-2 py-1 text-xs shadow-md animate-in fade-in-0 zoom-in-95",
+        "rounded-md bg-gray-950 px-2 py-1 text-xs text-white shadow-md animate-in fade-in-0 zoom-in-95 dark:bg-white dark:text-gray-950",
         className
       )}
     >
@@ -747,6 +779,7 @@ type MapControlsProps = {
   className?: string;
   /** Callback with user coordinates when located */
   onLocate?: (coords: { longitude: number; latitude: number }) => void;
+  lang?: MapLang;
 };
 
 const positionClasses = {
@@ -814,8 +847,10 @@ function MapControls({
   showFullscreen = false,
   className,
   onLocate,
+  lang = "en",
 }: MapControlsProps) {
   const { map } = useMap();
+  const t = MAP_LABELS[lang];
   const [waitingForLocation, setWaitingForLocation] = useState(false);
 
   const handleZoomIn = useCallback(() => {
@@ -875,24 +910,24 @@ function MapControls({
     >
       {showZoom && (
         <ControlGroup>
-          <ControlButton onClick={handleZoomIn} label="Zoom in">
+          <ControlButton onClick={handleZoomIn} label={t.zoomIn}>
             <Plus className="size-4" />
           </ControlButton>
-          <ControlButton onClick={handleZoomOut} label="Zoom out">
+          <ControlButton onClick={handleZoomOut} label={t.zoomOut}>
             <Minus className="size-4" />
           </ControlButton>
         </ControlGroup>
       )}
       {showCompass && (
         <ControlGroup>
-          <CompassButton onClick={handleResetBearing} />
+          <CompassButton onClick={handleResetBearing} label={t.north} />
         </ControlGroup>
       )}
       {showLocate && (
         <ControlGroup>
           <ControlButton
             onClick={handleLocate}
-            label="Find my location"
+            label={t.locate}
             disabled={waitingForLocation}
           >
             {waitingForLocation ? (
@@ -905,7 +940,7 @@ function MapControls({
       )}
       {showFullscreen && (
         <ControlGroup>
-          <ControlButton onClick={handleFullscreen} label="Toggle fullscreen">
+          <ControlButton onClick={handleFullscreen} label={t.fullscreen}>
             <Maximize className="size-4" />
           </ControlButton>
         </ControlGroup>
@@ -914,7 +949,7 @@ function MapControls({
   );
 }
 
-function CompassButton({ onClick }: { onClick: () => void }) {
+function CompassButton({ onClick, label }: { onClick: () => void; label: string }) {
   const { map } = useMap();
   const compassRef = useRef<SVGSVGElement>(null);
 
@@ -940,7 +975,7 @@ function CompassButton({ onClick }: { onClick: () => void }) {
   }, [map]);
 
   return (
-    <ControlButton onClick={onClick} label="Reset bearing to north">
+    <ControlButton onClick={onClick} label={label}>
       <svg
         ref={compassRef}
         viewBox="0 0 24 24"
@@ -969,6 +1004,7 @@ type MapPopupProps = {
   className?: string;
   /** Show a close button in the popup (default: false) */
   closeButton?: boolean;
+  lang?: MapLang;
 } & Omit<PopupOptions, "className" | "closeButton">;
 
 function MapPopup({
@@ -978,6 +1014,7 @@ function MapPopup({
   children,
   className,
   closeButton = false,
+  lang = "en",
   ...popupOptions
 }: MapPopupProps) {
   const { map } = useMap();
@@ -1044,7 +1081,7 @@ function MapPopup({
   return createPortal(
     <div
       className={cn(
-        "relative rounded-md border p-3 shadow-md animate-in fade-in-0 zoom-in-95",
+        "relative rounded-md border border-gray-950/10 bg-white p-3 text-gray-950 shadow-md animate-in fade-in-0 zoom-in-95 dark:border-white/10 dark:bg-gray-900 dark:text-white",
         className
       )}
     >
@@ -1053,10 +1090,9 @@ function MapPopup({
           type="button"
           onClick={handleClose}
           className="absolute top-1 right-1 z-10 rounded-sm opacity-70 transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-offset-2"
-          aria-label="Close popup"
+          aria-label={MAP_LABELS[lang].close}
         >
           <X className="h-4 w-4" />
-          <span className="sr-only">Close</span>
         </button>
       )}
       {children}

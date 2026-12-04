@@ -3,6 +3,7 @@ import type { Experience } from "../types/experiences";
 import type { BlogPost, BlogPostSummary } from "../types/blog";
 import type { PublicProjectDetail } from "../types/project-cms";
 import type { Quote } from "../types/quotes";
+import { env } from "cloudflare:workers";
 import { API_BASE_URL } from "./config";
 import {
     FALLBACK_PROJECTS,
@@ -21,23 +22,40 @@ import {
 
 const FETCH_TIMEOUT_MS = 4000;
 
-/** `cf` is a Workers fetch option; the DOM lib's RequestInit does not know it. */
-type WorkerFetchInit = RequestInit & {
-    cf: { cacheTtl: number; cacheEverything: boolean };
-};
+const CACHE_TTL_S = 60;
+
+/**
+ * Server-side GET to the API. In production this goes through the `API` service
+ * binding (Worker → Worker, no public-internet hop, no extra request billing);
+ * without a binding (e.g. `astro dev` while hono-workers isn't running) it falls
+ * back to the public URL. Bindings skip Cloudflare's edge cache, so successful
+ * responses are kept in the colo cache (Cache API) for 60s - the same freshness
+ * the old `cf.cacheTtl` gave, so every visitor's SSR render doesn't re-hit D1.
+ * Note: the Cache API is a no-op on *.workers.dev; it works on the custom domain.
+ */
+async function apiGet(path: string): Promise<Response> {
+    const url = `${API_BASE_URL}/${path}`;
+    const cache = (globalThis.caches as unknown as { default?: Cache } | undefined)?.default;
+    const key = new Request(url);
+    const hit = await cache?.match(key);
+    if (hit) return hit;
+
+    const init = {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    };
+    const response = env.API ? await env.API.fetch(url, init) : await fetch(url, init);
+    if (response.ok && cache) {
+        const copy = new Response(response.clone().body, response);
+        copy.headers.set("Cache-Control", `public, max-age=${CACHE_TTL_S}`);
+        await cache.put(key, copy);
+    }
+    return response;
+}
 
 async function fetchJson<T>(path: string): Promise<T | null> {
     try {
-        const init: WorkerFetchInit = {
-            headers: { Accept: "application/json" },
-            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-            // Opt this public read into Cloudflare's edge cache. `cache: 'no-store'`
-            // (what the ApiClient sets for browser callers) does nothing in a
-            // Worker, so without this every visitor's SSR render re-hits the API
-            // and D1. 60s is the free-plan floor and the owner publishes rarely.
-            cf: { cacheTtl: 60, cacheEverything: true },
-        };
-        const response = await fetch(`${API_BASE_URL}/${path}`, init);
+        const response = await apiGet(path);
         if (!response.ok) return null;
         const json = (await response.json()) as { success?: boolean; data?: T };
         return (json?.data as T) ?? null;
@@ -58,10 +76,8 @@ const mediaImage = (d: PublicProjectDetail | null): string | undefined =>
     d?.cover?.url ?? d?.media.find((m) => m.url)?.url;
 
 /** Frame picked on the Cover item (admin Media tab) for the card preview; "No frame" = auto. */
-const coverFrame = (d: PublicProjectDetail): Project["previewFrame"] => {
-    const f = d.media.find((m) => m.mediaType === "cover")?.deviceFrame;
-    return f === "phone" || f === "tablet" ? "phone" : f === "desktop" || f === "browser" ? "web" : undefined;
-};
+const toPreviewFrame = (f: string | null | undefined): Project["previewFrame"] =>
+    f === "phone" || f === "tablet" ? "phone" : f === "desktop" || f === "browser" ? "web" : undefined;
 
 /**
  * Apply curated copy + link sanitization to a single API project record.
@@ -106,22 +122,9 @@ export async function getPublicProjects(): Promise<Project[]> {
     if (!data || data.length === 0)
         return sortProjects(FALLBACK_PROJECTS.map(curateProject));
 
-    // CMS projects keep their cover (Media tab) and tech (Tech Stack tab) only in
-    // the detail DTO - the list returns empty imageUrl/technologies for them. Fill
-    // those from the detail (edge-cached; only for projects missing either).
-    const enriched = await Promise.all(
-        data.map(async (p) => {
-            if (p.imageUrl && p.technologies?.length) return p;
-            const d = await fetchJson<PublicProjectDetail>(`projects/${p.slug}`);
-            if (!d) return p;
-            return {
-                ...p,
-                imageUrl: p.imageUrl || mediaImage(d) || "",
-                previewFrame: coverFrame(d),
-                technologies: p.technologies?.length ? p.technologies : d.techStacks.map((t) => t.name),
-            };
-        }),
-    );
+    // The list already carries the CMS cover/tech (filled server-side in one
+    // batched query) plus the Cover item's device frame - no per-project fetch.
+    const enriched = data.map((p) => ({ ...p, previewFrame: toPreviewFrame(p.coverFrame) }));
 
     // Apply curated copy + link sanitization over API records.
     return sortProjects(enriched.map(curateProject));
@@ -140,7 +143,7 @@ export async function getPublicProjects(): Promise<Project[]> {
 export async function getPublicProjectDetail(
     slug: string,
 ): Promise<PublicProjectDetail | null> {
-    const data = await fetchJson<PublicProjectDetail>(`projects/${slug}`);
+    const data = await fetchJson<PublicProjectDetail>(`projects/${encodeURIComponent(slug)}`);
     if (data) {
         const copy = PROJECT_COPY[data.slug];
         return {
@@ -194,7 +197,7 @@ export async function getPublicPosts(): Promise<BlogPostSummary[]> {
 }
 
 export async function getPublicPostBySlug(slug: string): Promise<BlogPost | null> {
-    return await fetchJson<BlogPost>(`blog/${slug}`);
+    return await fetchJson<BlogPost>(`blog/${encodeURIComponent(slug)}`);
 }
 
 /** Quotes: same contract as getPublicPosts - `[]` on failure, API order (newest first). */
@@ -202,8 +205,71 @@ export async function getPublicQuotes(): Promise<Quote[]> {
     return (await fetchJson<Quote[]>("quotes")) ?? [];
 }
 
+/** /u/{username} - only these fields reach the page, whatever else the API grows. */
+export interface PublicProfile {
+    username: string;
+    displayName: string;
+    bio: string | null;
+    location: string | null;
+    links: { label: string; href: string }[];
+    memberSince: string | null;
+    posts: { slug: string; title: string; excerpt: string; publishedAt: string | null; tags: string[] }[];
+    quotes: { id: number; text: string; author: string; source: string | null }[];
+}
+
+const str = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v : null);
+const httpUrl = (v: unknown): string | null => {
+    const s = str(v);
+    return s && /^https?:\/\/\S+$/i.test(s) ? s : null;
+};
+const LINKS = [["website", "Website"], ["githubUrl", "GitHub"], ["linkedinUrl", "LinkedIn"], ["twitterUrl", "X"]] as const;
+
+/** API answer -> PublicProfile, field by field (never a spread). Pure. */
+export function toPublicProfile(raw: any, username: string): PublicProfile {
+    const links = raw?.links ?? {};
+    const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+    return {
+        username,
+        displayName: str(raw?.displayName) ?? username,
+        bio: str(raw?.bio),
+        location: str(raw?.location),
+        links: LINKS.flatMap(([key, label]) => {
+            const href = httpUrl(links[key]);
+            return href ? [{ label, href }] : [];
+        }),
+        memberSince: typeof raw?.memberSince === "string" && /^\d{4}-\d{2}$/.test(raw.memberSince) ? raw.memberSince : null,
+        posts: list(raw?.posts)
+            .filter((p) => str(p?.slug) && str(p?.title))
+            .map((p) => ({
+                slug: String(p.slug),
+                title: String(p.title),
+                excerpt: str(p.excerpt) ?? "",
+                publishedAt: str(p.publishedAt),
+                tags: list(p.tags).filter((t): t is string => typeof t === "string"),
+            })),
+        quotes: list(raw?.quotes)
+            .filter((q) => str(q?.text))
+            .map((q) => ({ id: Number(q.id), text: String(q.text), author: str(q.author) ?? "", source: str(q.source) })),
+    };
+}
+
+/**
+ * Public profile, or null on 404 (unknown/private - the API answers both alike).
+ * Unlike the loaders above this throws when the API is down, so the page errors
+ * instead of telling search engines a real profile is gone. `username` must
+ * already be valid (isPublicUsername).
+ */
+export async function getPublicProfile(username: string): Promise<PublicProfile | null> {
+    const response = await apiGet(`public/profiles/${encodeURIComponent(username)}`);
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error(`Public profile API error: ${response.status}`);
+    const json = (await response.json()) as { success?: boolean; data?: unknown };
+    if (!json?.success || !json.data) throw new Error("Public profile API error");
+    return toPublicProfile(json.data, username);
+}
+
 export async function getPublicProjectPolicy(slug: string): Promise<ProjectPolicy | null> {
-    return await fetchJson<ProjectPolicy>(`projects/${slug}/policy`);
+    return await fetchJson<ProjectPolicy>(`projects/${encodeURIComponent(slug)}/policy`);
 }
 
 export async function getPublicExperiences(): Promise<Experience[]> {

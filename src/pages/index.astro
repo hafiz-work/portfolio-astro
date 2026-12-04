@@ -1,12 +1,13 @@
 ---
 import PublicLayout from "../layouts/PublicLayout.astro";
 import JsonLd from "../components/seo/JsonLd.astro";
+import avatar from "../assets/avatar.jpg";
 import Hero from "../components/home/Hero.astro";
 import ContactSection from "../components/home/ContactSection.astro";
 import FeaturedProjects from "../components/home/FeaturedProjects.astro";
 import MapSection from "../components/home/MapSection.astro";
 import SectionHeader from "../components/layout/SectionHeader.astro";
-import TextOnPathScroll from "../components/great-ui/TextOnPathScroll";
+import { CONTACT_EMAIL } from "../lib/constants";
 import {
 	getPublicProjects,
 	getPublicExperiences,
@@ -39,9 +40,6 @@ const latestPost =
 		.sort((a, b) =>
 			(b.publishedDate ?? "").localeCompare(a.publishedDate ?? ""),
 		)[0]?.title ?? null;
-
-const STACK_PATH_TEXT =
-	"FLUTTER • DART • HONO • CLOUDFLARE WORKERS • NODE.JS • ANDROID • KOTLIN • POSTGRESQL • TYPESCRIPT • RIVERPOD • OFFLINE-FIRST • ".repeat(2);
 
 const FIRST_DEV_ROLE_YEAR = 2020; // Jom Dapur, Sep 2020
 const yearsExperience = Math.max(
@@ -177,49 +175,78 @@ const legend: { level: SkillLevel; label: string; dot: string }[] = [
 	},
 ];
 
-const personSchema = {
+// One graph: ProfilePage (Google's type for "about one person" pages) whose
+// mainEntity is the Person; WebSite points at the same Person by @id. The
+// alternateNames cover how people type the brand ("hafizbahtiar", the domain).
+const SITE_URL = "https://hafizbahtiar.com";
+const PERSON_ID = `${SITE_URL}/#person`;
+const homeSchema = {
 	"@context": "https://schema.org",
-	"@type": "Person",
-	name: "Hafiz Bahtiar",
-	jobTitle: "Backend & Flutter Developer",
-	description:
-		"Backend & Flutter developer building reliable APIs and production Flutter apps.",
-	url: "https://hafizbahtiar.com",
-	address: {
-		"@type": "PostalAddress",
-		addressLocality: "Kuala Lumpur",
-		addressCountry: "MY",
-	},
-	sameAs: [
-		"https://github.com/hafizbahtiar",
-		"https://www.linkedin.com/in/hafizbahtiar/",
+	"@graph": [
+		{
+			"@type": "ProfilePage",
+			"@id": `${SITE_URL}/#profile`,
+			url: `${SITE_URL}/`,
+			name: "Hafiz Bahtiar | Backend & Flutter Developer",
+			mainEntity: { "@id": PERSON_ID },
+		},
+		{
+			"@type": "Person",
+			"@id": PERSON_ID,
+			name: "Hafiz Bahtiar",
+			alternateName: ["hafizbahtiar", "hafizbahtiar.com"],
+			jobTitle: "Backend & Flutter Developer",
+			description:
+				"Backend & Flutter developer in Kuala Lumpur building reliable APIs and production Flutter apps.",
+			url: `${SITE_URL}/`,
+			image: new URL(avatar.src, SITE_URL).toString(),
+			email: `mailto:${CONTACT_EMAIL}`,
+			address: {
+				"@type": "PostalAddress",
+				addressLocality: "Kuala Lumpur",
+				addressCountry: "MY",
+			},
+			knowsAbout: [
+				"Node.js",
+				"Hono",
+				"Cloudflare Workers",
+				"Flutter",
+				"Backend development",
+				"API design",
+			],
+			...(currentJob
+				? {
+						worksFor: {
+							"@type": "Organization",
+							name: currentJob.companyName,
+						},
+					}
+				: {}),
+			sameAs: [
+				"https://github.com/hafizbahtiar",
+				"https://www.linkedin.com/in/hafizbahtiar/",
+			],
+		},
+		{
+			"@type": "WebSite",
+			"@id": `${SITE_URL}/#website`,
+			name: "Hafiz Bahtiar",
+			alternateName: ["hafizbahtiar", "hafizbahtiar.com"],
+			url: `${SITE_URL}/`,
+			publisher: { "@id": PERSON_ID },
+		},
 	],
-};
-const websiteSchema = {
-	"@context": "https://schema.org",
-	"@type": "WebSite",
-	name: "Hafiz Bahtiar",
-	url: "https://hafizbahtiar.com",
 };
 ---
 
 <PublicLayout>
-	<JsonLd schema={personSchema} />
-	<JsonLd schema={websiteSchema} />
+	<JsonLd schema={homeSchema} />
 	<Hero
 		projectCount={projects.length}
 		yearsExperience={yearsExperience}
 		currentRole={currentRole}
 		latestProject={latestProject}
 		latestPost={latestPost}
-	/>
-
-	<!-- Stack on a scroll path (Great UI). Text = resume 4-4 skills, repeated so it
-	     covers the path for the whole scroll. -->
-	<TextOnPathScroll
-		client:visible
-		className="h-[250dvh]"
-		text={STACK_PATH_TEXT}
 	/>
 
 	<!-- Skills Section -->

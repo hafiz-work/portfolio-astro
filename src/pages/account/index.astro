@@ -1,0 +1,9 @@
+---
+export const prerender = false;
+import AccountLayout from "../../layouts/AccountLayout.astro";
+import { AccountDashboard } from "../../components/account/AccountDashboard";
+---
+
+<AccountLayout title="Dashboard">
+  <AccountDashboard client:load />
+</AccountLayout>

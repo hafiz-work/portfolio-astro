@@ -1,9 +1,15 @@
 ---
 import {
+  AppWindow,
+  Bot,
   Briefcase,
+  Car,
+  Flag,
   CircleUser,
+  CreditCard,
   Folder,
   Inbox,
+  LayoutGrid,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -11,6 +17,8 @@ import {
   Quote,
   Scale,
   Settings,
+  ShieldAlert,
+  ShieldCheck,
   Tags,
   Terminal,
   TriangleAlert,
@@ -22,66 +30,133 @@ const links = [
   {
     text: "Dashboard",
     href: "/admin",
+    perm: "dashboard.read",
     icon: LayoutDashboard,
   },
   {
     text: "Projects",
     href: "/admin/projects",
+    perm: "projects.read",
     icon: Folder,
   },
   {
     text: "Tech Stack",
     href: "/admin/tech-stacks",
+    perm: "projects.read",
     icon: Layers,
   },
   {
     text: "Experiences",
     href: "/admin/experiences",
+    perm: "experiences.read",
     icon: Briefcase,
   },
   {
     text: "Family",
     href: "/admin/family",
+    perm: "family.read",
     icon: Users,
   },
   {
     text: "Blog",
     href: "/admin/blog",
+    perm: "blog.read",
     icon: Newspaper,
   },
   {
     text: "Quotes",
     href: "/admin/quotes",
+    perm: "quotes.read",
     icon: Quote,
   },
   {
     text: "Quote Tags",
     href: "/admin/quote-tags",
+    perm: "quotes.read",
     icon: Tags,
   },
   {
     text: "Policies",
     href: "/admin/policies",
+    perm: "projects.read",
     icon: Scale,
+  },
+  {
+    text: "Drunk Drivers",
+    href: "/admin/crime/drunk-drivers",
+    perm: "roles.assign", // owner only - the API refuses everyone else
+    icon: Car,
+  },
+  {
+    text: "Nubi Races",
+    href: "/admin/nubi/races",
+    perm: "roles.assign", // owner only - the API refuses everyone else
+    icon: Flag,
   },
   {
     text: "Contacts",
     href: "/admin/contact",
+    perm: "contact.read",
     icon: Inbox,
+  },
+  {
+    text: "Moderation",
+    href: "/admin/moderation",
+    perm: "moderation.read",
+    icon: ShieldAlert,
+  },
+  {
+    text: "Users",
+    href: "/admin/users",
+    perm: "users.read",
+    icon: Users,
+  },
+  {
+    text: "Roles",
+    href: "/admin/roles",
+    perm: "roles.read",
+    icon: ShieldCheck,
+  },
+  {
+    text: "App Access",
+    href: "/admin/app-access",
+    perm: "roles.assign", // owner only: never grantable to another role
+    icon: AppWindow,
+  },
+  {
+    text: "AI Models",
+    href: "/admin/ai",
+    perm: "roles.assign", // owner only, like App Access
+    icon: Bot,
+  },
+  {
+    text: "Showcase Modules",
+    href: "/admin/showcase-modules",
+    perm: "roles.assign", // owner only, like AI Models
+    icon: LayoutGrid,
+  },
+  {
+    text: "Subscriptions",
+    href: "/admin/subscriptions",
+    perm: "roles.assign", // owner only (the API checks the owner role)
+    icon: CreditCard,
   },
   {
     text: "System Logs",
     href: "/admin/system",
+    perm: "audit.read",
     icon: Terminal,
   },
   {
     text: "Settings",
     href: "/admin/settings",
+    perm: "account.update",
     icon: Settings,
   },
   {
     text: "Profile",
     href: "/admin/profile",
+    perm: "profile.read",
     icon: CircleUser,
   },
 ];
@@ -89,8 +164,9 @@ const links = [
 const groups = [
   { label: "Overview", items: links.slice(0, 1) },
   { label: "Content", items: links.slice(1, 9) },
-  { label: "Inbox", items: links.slice(9, 10) },
-  { label: "System", items: links.slice(10) },
+  { label: "Showcase", items: links.slice(9, 10) }, // Drunk Drivers
+  { label: "Inbox", items: links.slice(10, 12) }, // Contacts, Moderation
+  { label: "System", items: links.slice(12) }, // Users, Roles, App Access, AI Models, Showcase Modules, Subscriptions, System Logs, Settings, Profile
 ];
 
 const currentPath = Astro.url.pathname;
@@ -143,10 +219,10 @@ const currentPath = Astro.url.pathname;
     </div>
 
     <!-- Navigation -->
-    <nav class="grow px-3 py-4 overflow-y-auto">
+    <nav id="admin-sidebar-nav" class="grow px-3 py-4 overflow-y-auto">
       {
         groups.map((group) => (
-          <div class="mb-4 last:mb-0">
+          <div class="nav-group mb-4 last:mb-0">
             <p class="nav-group-label px-3 mb-1.5 font-mono text-xs font-medium uppercase tracking-[0.16em] text-gray-500 dark:text-gray-400">
               {group.label}
             </p>
@@ -158,6 +234,7 @@ const currentPath = Astro.url.pathname;
                 return (
                   <a
                     href={link.href}
+                    data-perm={link.perm}
                     aria-label={link.text}
                     title={link.text}
                     aria-current={isActive ? "page" : undefined}
@@ -204,11 +281,17 @@ const currentPath = Astro.url.pathname;
             </div>
           </div>
           <div class="user-meta grow min-w-0">
-            <div class="text-gray-950 dark:text-white font-medium truncate">
+            <div
+              id="sidebar-user-name"
+              class="text-gray-950 dark:text-white font-medium truncate"
+            >
               Hafiz Bahtiar
             </div>
-            <div class="text-gray-500 dark:text-gray-500 text-xs truncate">
-              Super Admin
+            <div
+              id="sidebar-user-role"
+              class="text-gray-500 dark:text-gray-500 text-xs truncate capitalize"
+            >
+              Owner
             </div>
           </div>
         </div>
@@ -425,7 +508,28 @@ const currentPath = Astro.url.pathname;
     }
   }
 
-  import { authService } from "../../lib/auth";
+  import { authService, can } from "../../lib/auth";
+
+  // Hide nav items the caller lacks; a group with nothing left goes too. The owner
+  // sees no change. Cosmetic - the backend 403s anyway.
+  async function applyPermissions() {
+    const me = await authService.me();
+    if (!me) return;
+    document
+      .querySelectorAll<HTMLElement>("#admin-sidebar [data-perm]")
+      .forEach((a) => {
+        a.hidden = !can(me, a.dataset.perm!);
+      });
+    document
+      .querySelectorAll<HTMLElement>("#admin-sidebar .nav-group")
+      .forEach((g) => {
+        g.hidden = !g.querySelector("[data-perm]:not([hidden])");
+      });
+    const name = document.getElementById("sidebar-user-name");
+    const role = document.getElementById("sidebar-user-role");
+    if (name) name.textContent = me.name;
+    if (role) role.textContent = me.role;
+  }
 
   function bindLogoutModal() {
     const logoutBtn = document.getElementById("logout-btn");
@@ -436,7 +540,7 @@ const currentPath = Astro.url.pathname;
     const logoutCancelBtn = document.getElementById("logout-cancel-btn");
 
     if (!logoutBtn || !logoutModal || !logoutBackdrop || !logoutPanel) return;
-    if (logoutBtn.dataset.bound === "true") return;
+    if (logoutBtn.dataset.bound === "1") return;
     const modal = logoutModal;
     const backdrop = logoutBackdrop;
     const panel = logoutPanel;
@@ -471,12 +575,15 @@ const currentPath = Astro.url.pathname;
       try {
         logoutConfirmBtn?.setAttribute("disabled", "true");
         logoutCancelBtn?.setAttribute("disabled", "true");
-        await authService.logout();
-        window.location.replace("/login");
+        const revoked = await authService.logout();
+        // The unrevoked warning rides the URL - a toast would die on this navigation.
+        window.location.replace(
+          revoked ? "/admin/login" : "/admin/login?session=unrevoked",
+        );
       } catch (error) {
         console.error("Logout failed", error);
         authService.clearAuthState();
-        window.location.replace("/login");
+        window.location.replace("/admin/login");
       } finally {
         logoutConfirmBtn?.removeAttribute("disabled");
         logoutCancelBtn?.removeAttribute("disabled");
@@ -500,12 +607,23 @@ const currentPath = Astro.url.pathname;
       await performLogout();
     });
 
-    logoutBtn.dataset.bound = "true";
+    logoutBtn.dataset.bound = "1";
   }
 
   bindLogoutModal();
   document.addEventListener("astro:page-load", bindLogoutModal);
+  void applyPermissions();
+  document.addEventListener("astro:page-load", () => void applyPermissions());
   document.addEventListener("astro:after-swap", bindLogoutModal);
+  // <ClientRouter> swaps in a new sidebar on every page change, which starts scrolled to the top - keep the old scroll.
+  let navScroll = 0;
+  document.addEventListener("astro:before-swap", () => {
+    navScroll = document.getElementById("admin-sidebar-nav")?.scrollTop ?? 0;
+  });
+  document.addEventListener("astro:after-swap", () => {
+    const nav = document.getElementById("admin-sidebar-nav");
+    if (nav) nav.scrollTop = navScroll;
+  });
 
   const STORAGE_KEY = "admin-sidebar-state";
 
