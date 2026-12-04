@@ -15,9 +15,12 @@ import Background from "../components/layout/Background.astro";
 
 // Fallback staging DEV sahaja - production build tanpa MARC_API_URL tak boleh
 // hantar token sebenar ke host staging.
+// `env` di baris sendiri: baris yang bermula dengan `import.meta` dibaca sebagai
+// import statement oleh regex dep-scan @astrojs/cloudflare, dan scan yang gagal
+// buat Vite skip pre-bundle -> dua salinan React / "Invalid hook call" (dev).
+const env = import.meta.env;
 const MARC_API_URL =
-  import.meta.env.MARC_API_URL ||
-  (import.meta.env.DEV ? "https://marc-go-staging.up.railway.app" : "");
+  env.MARC_API_URL || (env.DEV ? "https://marc-go-staging.up.railway.app" : "");
 
 const isPost = Astro.request.method === "POST";
 
