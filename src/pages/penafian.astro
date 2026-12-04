@@ -3,10 +3,11 @@ export const prerender = true;
 import TechHeading from "../components/layout/TechHeading.astro";
 import Alert from "../components/ui/Alert.astro";
 import PublicLayout from "../layouts/PublicLayout.astro";
+import { CONTACT_EMAIL } from "../lib/constants";
 
 // Full disclaimer for the Showcase apps. Each app page shows the short version
 // (src/components/ui/Disclaimer.astro) and links here - keep the two in step.
-const UPDATED = "14 Oktober 2026";
+const UPDATED = "29 Oktober 2026";
 
 const SOURCES: {
   app: string;
@@ -25,6 +26,26 @@ const SOURCES: {
         name: "Kalendar Umm al-Qura (dalam pelayar / Intl)",
         href: "https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat",
         note: "anggaran sahaja",
+      },
+    ],
+  },
+  {
+    app: "Masjid & Surau",
+    items: [
+      {
+        name: "JAKIM - SISMIM",
+        href: "https://masjid.islam.gov.my/maklumatMasjidSurau",
+        note: "daftar kebangsaan masjid dan surau; telefon dan faks tidak dipaparkan",
+      },
+      {
+        name: "malaysia-masjid-dataset (CC BY 4.0)",
+        href: "https://github.com/Rewsyaydee/malaysia-masjid-dataset",
+        note: "salinan SISMIM 3 April 2026; digunakan bila SISMIM tidak dapat dicapai",
+      },
+      {
+        name: "© penyumbang OpenStreetMap (ODbL)",
+        href: "https://www.openstreetmap.org/copyright",
+        note: 'lokasi untuk "Terdekat dengan saya"; jarak dikira dalam peranti, lokasi anda tidak dihantar; bukan senarai rasmi JAKIM',
       },
     ],
   },
@@ -103,6 +124,15 @@ const SOURCES: {
         name: "Jabatan Alam Sekitar - APIMS",
         href: "https://eqms.doe.gov.my/APIMS/main",
       },
+      {
+        name: "Jabatan Meteorologi Malaysia (MET) melalui data.gov.my - ramalan cuaca lokasi MET terdekat",
+        href: "https://www.met.gov.my",
+      },
+      {
+        name: "Open-Meteo (CC BY 4.0)",
+        href: "https://open-meteo.com",
+        note: '"Anggaran sekarang" dalam panel stesen - model cuaca global, bukan cerapan rasmi',
+      },
     ],
   },
   {
@@ -121,7 +151,7 @@ const SOURCES: {
     ],
   },
   {
-    app: "Bas Langsung",
+    app: "Pengangkutan Awam",
     items: [
       {
         name: "data.gov.my - GTFS Realtime dan GTFS statik",
@@ -181,6 +211,16 @@ const SOURCES: {
     ],
   },
   {
+    app: "Salasilah Rasulullah",
+    items: [
+      {
+        name: "Sahih Muslim 2276 (sunnah.com)",
+        href: "https://sunnah.com/muslim:2276",
+        note: "nasab Quraysh dan Bani Hashim; salasilah disusun dengan tangan daripada Sirah Ibn Hisham dan Ibn Sa'd, bukan diambil secara automatik",
+      },
+    ],
+  },
+  {
     app: "Peta",
     items: [
       { name: "CARTO", href: "https://carto.com/attributions" },
@@ -214,8 +254,7 @@ const SOURCES: {
       <p class="mx-2 max-w-3xl text-lg">
         Penafian ini terpakai kepada semua aplikasi di <a
           href="/showcase"
-          class="font-medium text-sky-600 hover:underline dark:text-sky-400"
-          >Showcase</a
+          class="link">Showcase</a
         >, termasuk widget yang dipasang di laman lain.
       </p>
     </div>
@@ -323,6 +362,11 @@ const SOURCES: {
               pihak ketiga yang dinyatakan bersama setiap petikan. Untuk rujukan agama,
               semak mushaf dan kitab yang muktamad.
             </li>
+            <li>
+              <strong>Salasilah Rasulullah.</strong> Disusun dengan tangan daripada
+              karya sirah klasik; nasab selepas Adnan dan sebahagian butiran keluarga
+              diperselisihkan. Halaman ini bukan fatwa atau rujukan agama muktamad.
+            </li>
           </ul>
         </section>
 
@@ -358,7 +402,7 @@ const SOURCES: {
             Hak cipta dan syarat penggunaan data kekal milik pembekal
             masing-masing. Jika anda wakil agensi dan mahu data anda dipaparkan
             secara berbeza atau dikeluarkan, sila hubungi saya melalui e-mel <a
-              href="mailto:hafiz@hafizbahtiar.com">hafiz@hafizbahtiar.com</a
+              href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a
             >.
           </p>
         </section>

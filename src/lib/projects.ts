@@ -1,4 +1,5 @@
 import type { Project, ProjectPolicy, UpdateProjectPolicyData } from '../types/project';
+import type { CmsProject } from '../types/project-cms';
 import { ApiClient } from './api-client';
 import { API_BASE_URL } from './config';
 
@@ -13,9 +14,8 @@ export class ProjectsService extends ApiClient {
         return result || [];
     }
 
-    async getAdminProjectById(id: number): Promise<Project | null> {
-        const projects = await this.getAdminProjects();
-        return projects.find(p => p.id === id) || null;
+    async getAdminProjectById(id: number): Promise<CmsProject | null> {
+        return this.get<CmsProject>(`owner/projects/${id}`);
     }
 
     async getAdminProjectPolicyById(id: number): Promise<ProjectPolicy | null> {
@@ -32,16 +32,6 @@ export class ProjectsService extends ApiClient {
 
     async upsertProjectPolicy(id: number, data: UpdateProjectPolicyData): Promise<ProjectPolicy | null> {
         return this.put<ProjectPolicy>(`owner/projects/${id}/policy`, data);
-    }
-
-    async deleteProject(id: number): Promise<boolean> {
-        try {
-            await this.delete(`owner/projects/${id}`);
-            return true;
-        } catch (error) {
-            console.error('Failed to delete project:', error);
-            return false;
-        }
     }
 }
 

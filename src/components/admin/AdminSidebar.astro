@@ -1,9 +1,15 @@
 ---
 import {
+  AppWindow,
+  Bot,
   Briefcase,
+  Car,
+  Flag,
   CircleUser,
+  CreditCard,
   Folder,
   Inbox,
+  LayoutGrid,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -76,6 +82,18 @@ const links = [
     icon: Scale,
   },
   {
+    text: "Drunk Drivers",
+    href: "/admin/crime/drunk-drivers",
+    perm: "roles.assign", // owner only - the API refuses everyone else
+    icon: Car,
+  },
+  {
+    text: "Nubi Races",
+    href: "/admin/nubi/races",
+    perm: "roles.assign", // owner only - the API refuses everyone else
+    icon: Flag,
+  },
+  {
     text: "Contacts",
     href: "/admin/contact",
     perm: "contact.read",
@@ -100,6 +118,30 @@ const links = [
     icon: ShieldCheck,
   },
   {
+    text: "App Access",
+    href: "/admin/app-access",
+    perm: "roles.assign", // owner only: never grantable to another role
+    icon: AppWindow,
+  },
+  {
+    text: "AI Models",
+    href: "/admin/ai",
+    perm: "roles.assign", // owner only, like App Access
+    icon: Bot,
+  },
+  {
+    text: "Showcase Modules",
+    href: "/admin/showcase-modules",
+    perm: "roles.assign", // owner only, like AI Models
+    icon: LayoutGrid,
+  },
+  {
+    text: "Subscriptions",
+    href: "/admin/subscriptions",
+    perm: "roles.assign", // owner only (the API checks the owner role)
+    icon: CreditCard,
+  },
+  {
     text: "System Logs",
     href: "/admin/system",
     perm: "audit.read",
@@ -122,8 +164,9 @@ const links = [
 const groups = [
   { label: "Overview", items: links.slice(0, 1) },
   { label: "Content", items: links.slice(1, 9) },
-  { label: "Inbox", items: links.slice(9, 11) }, // Contacts, Moderation
-  { label: "System", items: links.slice(11) }, // Users, Roles, System Logs, Settings, Profile
+  { label: "Showcase", items: links.slice(9, 10) }, // Drunk Drivers
+  { label: "Inbox", items: links.slice(10, 12) }, // Contacts, Moderation
+  { label: "System", items: links.slice(12) }, // Users, Roles, App Access, AI Models, Showcase Modules, Subscriptions, System Logs, Settings, Profile
 ];
 
 const currentPath = Astro.url.pathname;
@@ -176,7 +219,7 @@ const currentPath = Astro.url.pathname;
     </div>
 
     <!-- Navigation -->
-    <nav class="grow px-3 py-4 overflow-y-auto">
+    <nav id="admin-sidebar-nav" class="grow px-3 py-4 overflow-y-auto">
       {
         groups.map((group) => (
           <div class="nav-group mb-4 last:mb-0">
@@ -497,7 +540,7 @@ const currentPath = Astro.url.pathname;
     const logoutCancelBtn = document.getElementById("logout-cancel-btn");
 
     if (!logoutBtn || !logoutModal || !logoutBackdrop || !logoutPanel) return;
-    if (logoutBtn.dataset.bound === "true") return;
+    if (logoutBtn.dataset.bound === "1") return;
     const modal = logoutModal;
     const backdrop = logoutBackdrop;
     const panel = logoutPanel;
@@ -564,7 +607,7 @@ const currentPath = Astro.url.pathname;
       await performLogout();
     });
 
-    logoutBtn.dataset.bound = "true";
+    logoutBtn.dataset.bound = "1";
   }
 
   bindLogoutModal();
@@ -572,6 +615,15 @@ const currentPath = Astro.url.pathname;
   void applyPermissions();
   document.addEventListener("astro:page-load", () => void applyPermissions());
   document.addEventListener("astro:after-swap", bindLogoutModal);
+  // <ClientRouter> swaps in a new sidebar on every page change, which starts scrolled to the top - keep the old scroll.
+  let navScroll = 0;
+  document.addEventListener("astro:before-swap", () => {
+    navScroll = document.getElementById("admin-sidebar-nav")?.scrollTop ?? 0;
+  });
+  document.addEventListener("astro:after-swap", () => {
+    const nav = document.getElementById("admin-sidebar-nav");
+    if (nav) nav.scrollTop = navScroll;
+  });
 
   const STORAGE_KEY = "admin-sidebar-state";
 

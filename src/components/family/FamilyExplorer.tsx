@@ -13,6 +13,7 @@ interface Props {
   detail: PublicFamilyTreeDetail;
   ancestryDepth?: number;
   progenyDepth?: number;
+  initialView?: "fit" | "center";
 }
 
 const resolveDeepLink = (detail: PublicFamilyTreeDetail): number | null => {
@@ -33,6 +34,7 @@ export const FamilyExplorer = ({
   detail,
   ancestryDepth,
   progenyDepth,
+  initialView,
 }: Props) => {
   const chartData = useMemo(() => buildChartData(detail), [detail]);
   const [vertical, setVertical] = useState(true);
@@ -58,7 +60,7 @@ export const FamilyExplorer = ({
     const url = new URL(window.location.href);
     if (person) url.searchParams.set("p", person.globalKey || String(person.id));
     else url.searchParams.delete("p");
-    window.history.replaceState(null, "", url);
+    window.history.replaceState(window.history.state, "", url);
   };
 
   const closeSheet = () => {
@@ -68,11 +70,10 @@ export const FamilyExplorer = ({
     sheetReturnFocusRef.current = null;
   };
 
-  const selectPerson = (id: number, { center = true, openSheet = false } = {}) => {
+  const selectPerson = (id: number, { openSheet = false } = {}) => {
     setSelectedId(id);
     const person = detail.people.find((candidate) => candidate.id === id) ?? null;
     syncUrl(person);
-    if (center) apiRef.current?.setMain(String(id));
     if (openSheet) {
       sheetReturnFocusRef.current =
         document.activeElement instanceof HTMLElement
@@ -115,9 +116,8 @@ export const FamilyExplorer = ({
             mainId={selectedId !== null ? String(selectedId) : null}
             ancestryDepth={ancestryDepth}
             progenyDepth={progenyDepth}
-            onSelect={(id) =>
-              selectPerson(Number(id), { center: false, openSheet: true })
-            }
+            initialView={initialView}
+            onSelect={(id) => selectPerson(Number(id), { openSheet: true })}
             apiRefOut={apiRef}
           />
         </div>

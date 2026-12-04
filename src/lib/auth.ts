@@ -14,6 +14,9 @@ export interface User {
 /** GET /me. `permissions` are lowercase `<module>.<action>` codes - gate UI on these, never on role names. */
 export interface Me extends User {
   permissions: string[];
+  /** Public profile at /u/{username}; null = not chosen yet. */
+  username: string | null;
+  profilePublic: boolean;
   profile: {
     displayName: string | null;
     bio: string | null;
@@ -49,6 +52,7 @@ class AuthService extends ApiClient {
     const response = await this.post<LoginResponse>('/auth/login', {
       email,
       password,
+      app: 'portfolio',
       ...(captchaToken ? { captchaToken } : {}),
     });
     if (response) {
@@ -89,6 +93,17 @@ class AuthService extends ApiClient {
 
   verifyEmail(token: string) {
     return this.post('/auth/verify-email', { token });
+  }
+
+  // Password reset (hono-workers /auth/forgot-password, /auth/reset-password). The
+  // request answers the same whether or not the account exists.
+  forgotPassword(email: string, captchaToken?: string) {
+    return this.post('/auth/forgot-password', { email, ...(captchaToken ? { captchaToken } : {}) });
+  }
+
+  // Single use; ends every session of that user.
+  resetPassword(token: string, password: string) {
+    return this.post('/auth/reset-password', { token, password });
   }
 
   tryRefresh(): Promise<boolean> {
