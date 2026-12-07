@@ -163,11 +163,12 @@ def route_stops(z, lines):
 
 
 def rail_times(z):
-    """Rail: first and last departure at each stop, per direction (headsign destination) and service.
+    """Rail: first and last departure at each stop, per direction (the trip's last stop_id - an id,
+    not the headsign: "to Putrajaya" ends at "Putrajaya Sentral") and service.
     frequencies.txt trips are templates leaving the first stop every headway_secs from start_time
     up to (not at) end_time - the earlier reading, so a last train is never shown later than the
     template allows. A trip's own last stop is skipped: nothing leaves a terminus towards itself.
-    Returns ({(stop_id, dest): {service_id: [first, last]}}, [service_id, ...] in first-seen order)."""
+    Returns ({(stop_id, end_stop_id): {service_id: [first, last]}}, [service_id, ...] in first-seen order)."""
     trips = {t["trip_id"]: t for t in rows(z, "trips.txt")}
     freq = defaultdict(list)
     for f in rows(z, "frequencies.txt"):
@@ -184,7 +185,7 @@ def rail_times(z):
     for trip, ss in by_trip.items():
         ss.sort()
         info = trips[trip]
-        dest = re.sub(r"^.*\bto\s+", "", info.get("trip_headsign", "")).strip()
+        dest = ss[-1][1]
         sv = info.get("service_id", "")
         if sv not in services:
             services.append(sv)
@@ -234,6 +235,36 @@ for f in rows(z, "frequencies.txt"):
     if f["trip_id"] in trip_route:
         headway[trip_route[f["trip_id"]]].append(int(f["headway_secs"]) // 60)
 times, services = rail_times(z)
+
+
+def rail_runs(z, services):
+    """Per route: `run` = per direction, [[stop_id, minutes from the trip's first stop], ...] in
+    order (running times are the same every day, so the first trip seen of each direction);
+    `every` = per service (in `services` order), [[start, end, minutes between trains], ...] for
+    the journey planner's wait at a change."""
+    trips = {t["trip_id"]: t for t in rows(z, "trips.txt")}
+    seqs = defaultdict(list)
+    for st in rows(z, "stop_times.txt"):
+        t = mins(st.get("departure_time") or st.get("arrival_time") or "")
+        if st["trip_id"] in trips and t is not None:
+            seqs[st["trip_id"]].append((int(st["stop_sequence"]), st["stop_id"], t))
+    run = defaultdict(dict)
+    for trip, ss in seqs.items():
+        info = trips[trip]
+        run[info["route_id"]].setdefault(info.get("direction_id", ""), [[s, t - sorted(ss)[0][2]] for _, s, t in sorted(ss)])
+    every = defaultdict(lambda: [[] for _ in services])
+    for f in rows(z, "frequencies.txt"):
+        info = trips.get(f["trip_id"])
+        # Direction 0 only: both directions run to the same pattern, and every route has a 0.
+        if not info or info.get("service_id") not in services or info.get("direction_id") != "0":
+            continue
+        s, e = mins(f["start_time"]), mins(f["end_time"])
+        if s is not None and e is not None:
+            every[info["route_id"]][services.index(info["service_id"])].append([s, e, max(1, int(f["headway_secs"]) // 60)])
+    return {r: {"run": [run[r][d] for d in sorted(run[r])], "every": every[r]} for r in run}
+
+
+runs = rail_runs(z, services)
 DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]  # JS getDay order
 calendar = {c["service_id"]: c for c in rows(z, "calendar.txt")}
 hm = lambda m: f"{m // 60 % 24:02d}:{m % 60:02d}"  # noqa: E731 - GTFS times run past 24:00
@@ -253,6 +284,7 @@ rel = {
             "color": line_color(r),
             "headway": [min(headway[r["route_id"]]), max(headway[r["route_id"]])] if headway[r["route_id"]] else None,
             "shapes": lines.get(r["route_id"], []),
+            **runs.get(r["route_id"], {}),
         }
         for r in rows(z, "routes.txt")
         if r.get("status", "valid") == "valid"
@@ -265,7 +297,7 @@ rel = {
             "lng": round(float(s["stop_lon"]), 6),
             "line": STOP_ROUTE.get(s["route_id"], s["route_id"]),
             "oku": s.get("isOKU", "").lower() == "true",
-            # [destination, [first, last] or null per entry of "services"], one per direction.
+            # [end station id, [first, last] or null per entry of "services"], one per direction.
             "times": [
                 [dest, [[hm(fl[0]), hm(fl[1])] if (fl := by_sv.get(sv["id"])) else None for sv in rel_services]]
                 for (stop_id, dest), by_sv in sorted(times.items())

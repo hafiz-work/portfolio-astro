@@ -3,7 +3,9 @@
 // Adjacent = consecutive station numbers on one line (GTFS stop_ids run in line order, "KJ13");
 // a transfer = the same station name on another line. Check: bun scripts/check-rail-route.ts
 
-/** Per direction: [destination, [first, last] ("HH:MM") or null for each entry of RailService[]]. */
+import { distanceKm } from "../../lib/geo";
+
+/** Per direction: [end station id, [first, last] ("HH:MM") or null for each entry of RailService[]]. */
 export type StationTimes = [string, ([string, string] | null)[]][];
 export type RailStation = { id: string; name: string; lat: number; lng: number; line: string; oku: boolean; times?: StationTimes };
 /** A GTFS service: the weekdays it runs (0 = Sunday) and the feed's end date (yyyymmdd). */
@@ -16,8 +18,11 @@ const HARI = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
  * running that day. `label` names the days that timetable covers ("Isnin-Jumaat"); null when no
  * service runs that day or the stop has no times.
  */
+/** Index (in RailService[]) of the timetable running on `weekday` (0 = Sunday); -1 for none. */
+export const serviceOn = (services: RailService[] | undefined, weekday: number) => services?.findIndex((sv) => sv.days.includes(weekday)) ?? -1;
+
 export function trainTimesOn(times: StationTimes | undefined, services: RailService[] | undefined, weekday: number) {
-  const i = services?.findIndex((sv) => sv.days.includes(weekday)) ?? -1;
+  const i = serviceOn(services, weekday);
   if (i < 0 || !times?.length) return null;
   const rows = times.flatMap(([to, per]) => (per[i] ? [{ to, first: per[i]![0], last: per[i]![1] }] : []));
   if (!rows.length) return null;
@@ -123,4 +128,101 @@ export function sliceShape(shape: [number, number][], a: { lng: number; lat: num
   const i = nearest(a);
   const j = nearest(b);
   return i <= j ? shape.slice(i, j + 1) : shape.slice(j, i + 1).reverse();
+}
+
+/** Walking pace for the estimate: 80 m a minute (4.8 km/h), on the straight line. */
+const WALK_M_PER_MIN = 80;
+
+/**
+ * The `n` nearest stations to a point, one per place (an interchange's platforms share a name; the
+ * first stop with that name stands for it, as everywhere else), within `maxKm`. Straight-line
+ * distance and walking minutes - an estimate, not a route.
+ */
+export function nearestStations(stations: RailStation[], lat: number, lng: number, n = 3, maxKm = 3) {
+  const byName = new Map<string, { station: RailStation; km: number }>();
+  for (const s of stations) {
+    const km = distanceKm(lat, lng, s.lat, s.lng);
+    const prev = byName.get(s.name);
+    if (!prev) byName.set(s.name, { station: stations.find((x) => x.name === s.name)!, km });
+    else if (km < prev.km) prev.km = km;
+  }
+  return [...byName.values()]
+    .filter((x) => x.km <= maxKm)
+    .sort((a, b) => a.km - b.km)
+    .slice(0, n)
+    .map(({ station, km }) => ({ station, km, walkMin: Math.max(1, Math.ceil((km * 1000) / WALK_M_PER_MIN)) }));
+}
+
+/** A line's timetable for the planner (rel.json, shapes.py rail_runs): `run` = per direction, the
+ * stops with minutes from the trip's first stop; `every` = per service, [start, end, gap] minutes. */
+export type LineTimes = { id: string; run?: [string, number][][]; every?: [number, number, number][][] };
+
+/** Walking between platforms at a change, on top of the wait for the next train. */
+export const CHANGE_WALK_MIN = 3;
+
+/** Minutes from one stop to another on a line: the direction that reaches `toId` after `fromId`. */
+export function legMinutes(line: LineTimes | undefined, fromId: string, toId: string): number | null {
+  for (const run of line?.run ?? []) {
+    const a = run.findIndex(([id]) => id === fromId);
+    const b = run.findIndex(([id]) => id === toId);
+    if (a >= 0 && b > a) return run[b][1] - run[a][1];
+  }
+  return null;
+}
+
+/**
+ * Scheduled minutes for a journey leaving at `startAt` (minutes after midnight) on service `service`:
+ * each leg's running time, and at each change a platform walk plus half the line's gap between
+ * trains at that moment. `outside` = a change falls outside that line's service hours (no wait
+ * counted for it). Null when a leg has no running time.
+ */
+export function journeyMinutes(journey: Journey, lines: LineTimes[], service: number, startAt: number) {
+  let total = 0;
+  let outside = false;
+  const legs: { ride: number; wait: number }[] = [];
+  for (const [i, l] of journey.legs.entries()) {
+    const line = lines.find((x) => x.id === l.line);
+    let wait = 0;
+    if (i > 0) {
+      const at = (startAt + total) % 1440;
+      const gap = line?.every?.[service]?.find(([s, e]) => at >= s && at < e)?.[2];
+      if (gap == null) outside = true;
+      wait = CHANGE_WALK_MIN + (gap == null ? 0 : Math.ceil(gap / 2));
+    }
+    const ride = legMinutes(line, l.from.id, l.to.id);
+    if (ride == null) return null;
+    legs.push({ ride, wait });
+    total += wait + ride;
+  }
+  return { total, legs, outside };
+}
+
+/** "HH:MM" -> minutes after midnight; before 03:00 counts as the night after (24:00+), as GTFS does. */
+export const timetableMin = (hm: string) => {
+  const [h, m] = hm.split(":").map(Number);
+  return (h < 3 ? h + 24 : h) * 60 + m;
+};
+
+/**
+ * The latest time (minutes after midnight, past 1440 after midnight) to leave the journey's first
+ * station on service `service` and still make every connection: worked back from the last leg -
+ * each leg's last train from its station (StationTimes), and early enough to ride it to the change
+ * and walk CHANGE_WALK_MIN to the next leg's last train. Null when a leg has no times.
+ */
+export function lastDeparture(journey: Journey, lines: LineTimes[], service: number): number | null {
+  let next = Infinity;
+  for (let k = journey.legs.length - 1; k >= 0; k--) {
+    const leg = journey.legs[k];
+    const line = lines.find((l) => l.id === leg.line);
+    const ride = legMinutes(line, leg.from.id, leg.to.id);
+    // The direction this leg rides: the run passing `from` before `to`; its last stop names it.
+    const run = line?.run?.find((r) => {
+      const a = r.findIndex(([id]) => id === leg.from.id);
+      return a >= 0 && r.findIndex(([id]) => id === leg.to.id) > a;
+    });
+    const last = leg.from.times?.find(([end]) => end === run?.at(-1)?.[0])?.[1][service]?.[1];
+    if (ride == null || !last) return null;
+    next = Math.min(timetableMin(last), next - CHANGE_WALK_MIN - ride);
+  }
+  return next;
 }

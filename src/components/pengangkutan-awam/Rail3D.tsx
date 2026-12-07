@@ -97,6 +97,8 @@ type Props = {
   onStop?: (index: number) => void;
   /** Line colours (and filter), shown in the Lapisan panel. */
   legend?: React.ReactNode;
+  /** A location the page read (Stesen terdekat): marked and flown to, like "Lokasi saya". */
+  me?: { lat: number; lng: number } | null;
 };
 
 export default function Rail3D({
@@ -120,6 +122,7 @@ export default function Rail3D({
   stops = null,
   onStop,
   legend,
+  me = null,
 }: Props) {
   const bus = vehicles !== undefined;
   const { resolvedTheme, preference, cycle } = useMapTheme();
@@ -317,6 +320,9 @@ export default function Rail3D({
   }, [state, clockSeconds, weekday]);
 
   useEffect(() => engineRef.current?.setTheme(resolvedTheme), [state, resolvedTheme]);
+  useEffect(() => {
+    if (me) engineRef.current?.showMe(me.lng, me.lat);
+  }, [state, me]);
   useEffect(() => engineRef.current?.setView(view), [state, view]);
   useEffect(() => engineRef.current?.setLabelsVisible(labelsOn), [state, labelsOn]);
   useEffect(() => engineRef.current?.setUnderground(under), [state, under]);
