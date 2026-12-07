@@ -371,6 +371,93 @@ def build_direction(
     return {"path": path, "dist": dist, "stopAlong": stop_along, "tunnels": tunnels}
 
 
+# Drawn deck height per line, metres: one height a line, so the track never steps between "grade" and
+# "viaduct" (OSM tags station and platform ways differently from the deck between them, which made
+# every station a bump). Only these three lines tunnel; everything else is elevated end to end.
+DECK = {"AG": 8, "PH": 8, "KJ": 11, "KGL": 14, "PYL": 15, "MR": 10, "BRT": 9, "SA": 12}
+TUNNEL_DEPTH = {"KJ": -20.0, "KGL": -28.0, "PYL": -28.0}  # default underground station depth
+# Largest gap between OSM tunnel runs still one tunnel, metres. PYL's OSM runs break for ~2 km near
+# Titiwangsa; KJ's elevated Pasar Seni stretch sits only ~2 km from its tunnel, so it needs less.
+TUNNEL_JOIN = {"KJ": 1200, "KGL": 2500, "PYL": 2500}
+# Publicly reported platform depths; every other underground depth is the line default (an estimate).
+MEASURED_DEPTH = {("KGL", "Tun Razak Exchange"): -45.0, ("PYL", "Ampang Park"): -39.0, ("KJ", "Masjid Jamek"): -18.0}
+RAMP = 250.0          # portal ramp length, metres each side of the portal
+MIN_TUNNEL = 300.0    # shorter OSM tunnel runs are underpasses, not the line's tunnel
+
+
+def smoothstep(t: float) -> float:
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def tidy_profile(line: str, geom: dict, stop_names: list[str]) -> None:
+    """Replace the per-point OSM heights with one deck height and at most one tunnel, in place.
+
+    The OSM classification is kept only for where the tunnel is; its height flicker is dropped.
+    """
+    deck = float(DECK.get(line, H_VIADUCT))
+    # Join runs split by station boxes and cross-passages (TUNNEL_JOIN), then keep the longest:
+    # the line's one real tunnel. Other OSM tunnel runs (underpasses, covered cuttings) are dropped.
+    joined: list[list[float]] = []
+    for a, b in geom["tunnels"] if line in TUNNEL_DEPTH else []:
+        if joined and a - joined[-1][1] < TUNNEL_JOIN.get(line, 1200):
+            joined[-1][1] = b
+        else:
+            joined.append([a, b])
+    joined = [r for r in joined if r[1] - r[0] >= MIN_TUNNEL]
+    tunnel = max(joined, key=lambda r: r[1] - r[0]) if joined else None
+    geom["tunnels"] = [tunnel] if tunnel else []
+
+    # Densify around the portals so a ramp is drawn as a ramp, not a step between two far points.
+    if tunnel:
+        zones = [(tunnel[0] - RAMP, tunnel[0] + RAMP), (tunnel[1] - RAMP, tunnel[1] + RAMP)]
+        path, dist = [geom["path"][0]], [geom["dist"][0]]
+        for i in range(1, len(geom["dist"])):
+            a, b = geom["dist"][i - 1], geom["dist"][i]
+            if b > a and any(a < z1 and b > z0 for z0, z1 in zones):
+                n = int((b - a) // 20)
+                for k in range(1, n + 1):
+                    t = k * 20 / (b - a)
+                    if t >= 1:
+                        break
+                    pa, pb = geom["path"][i - 1], geom["path"][i]
+                    path.append([round(pa[0] + (pb[0] - pa[0]) * t, 1), 0, round(pa[2] + (pb[2] - pa[2]) * t, 1)])
+                    dist.append(round(a + (b - a) * t, 1))
+            path.append(geom["path"][i])
+            dist.append(b)
+        geom["path"], geom["dist"] = path, dist
+
+    # Depth inside the tunnel: linear between underground stations, flat beyond the first/last one.
+    default = TUNNEL_DEPTH.get(line, H_TUNNEL_DEEP)
+    marks = [
+        (along, MEASURED_DEPTH.get((line, name), default))
+        for along, name in zip(geom["stopAlong"], stop_names)
+        if tunnel and tunnel[0] <= along <= tunnel[1]
+    ]
+
+    def depth(a: float) -> float:
+        if not marks:
+            return default
+        if a <= marks[0][0]:
+            return marks[0][1]
+        for (a0, d0), (a1, d1) in zip(marks, marks[1:]):
+            if a <= a1:
+                return d0 + (d1 - d0) * (a - a0) / ((a1 - a0) or 1)
+        return marks[-1][1]
+
+    for p, a in zip(geom["path"], geom["dist"]):
+        if not tunnel or a <= tunnel[0] - RAMP or a >= tunnel[1] + RAMP:
+            y = deck
+        elif a < tunnel[0]:
+            y = deck * (1 - smoothstep((a - (tunnel[0] - RAMP)) / RAMP))
+        elif a > tunnel[1]:
+            y = deck * smoothstep((a - tunnel[1]) / RAMP)
+        else:
+            # Into the depth over the first/last RAMP metres inside the portal.
+            y = depth(a) * min(smoothstep((a - tunnel[0]) / RAMP), smoothstep((tunnel[1] - a) / RAMP))
+        p[1] = round(y, 1)
+
+
 def merge_stops(seq: list[str], stops_by_id: dict[str, dict]) -> list[dict]:
     """stops in line order, with the name cleaned the same way rel.json cleans it."""
     return [stops_by_id[s] for s in seq if s in stops_by_id]
@@ -492,6 +579,7 @@ def main() -> int:
 
             classes = classify_points(shape_points, ways)
             geom = build_direction(shape_points, stop_latlon, classes)
+            tidy_profile(route_id, geom, [stops_by_id[sid]["name"] for sid in seq])
 
             # timetable: one entry per service, built from a representative trip per service
             services = {}

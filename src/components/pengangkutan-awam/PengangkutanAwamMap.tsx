@@ -1,26 +1,29 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import PointsMap, { POINTS_MAP_FOCUS, type MapLine, type MapPoint } from "@/components/ui/PointsMap";
 import { Select } from "@/components/ui/Select";
 import type { BusPosition } from "@/lib/pengangkutan-awam";
 import { distanceKm, geoErrorText, locateOnce } from "@/lib/geo";
 import { setParam } from "@/lib/url";
 import { planRoute, seq, sliceShape, stationNames, type Journey, type RailStation } from "./rail-route";
-// three.js is ~170 KB gz. A static import would put it in this component's chunk and every visitor
-  // would download it, whether or not they ever open the 3D view. lazy() makes it a separate chunk
-  // that only loads when the view switch is set to 3d.
-  const Rail3D = lazy(() => import("./Rail3D"));
+import { snap, type Path, type Snap } from "./bus-path";
+// The map (2D and 3D are one MapLibre map; the switch animates the tilt) pulls in three.js and
+// MapLibre: lazy() keeps them out of this chunk, so the page shell paints first.
+const Rail3D = lazy(() => import("./Rail3D"));
 import { headTo } from "./rail3d/network";
+import type { RouteLine, Vehicle, View } from "./rail3d/engine";
+import type { BusStop } from "./rail3d/geo";
 
 /**
- * /pengangkutan-awam: live vehicles of one operator on PointsMap, refreshed every 30 s from
+ * /pengangkutan-awam: live vehicles of one operator on the shared map (Rail3D: buses glide to each
+ * new position, the rail network stays underneath), refreshed every 30 s from
  * /pengangkutan-awam/<feed>.json (paused while the tab is hidden, and after IDLE_MS without a tap,
  * scroll or key - a forgotten open tab would otherwise poll all day). The feed sits in ?feed= so a
  * link opens the same operator; a route filter refits the map to that route and
  * draws its line (public/data/pengangkutan-awam/<feed>/<routeId>.json, scripts/pengangkutan-awam/shapes.py).
- * The pseudo-feed "rel" shows the Rapid KL rail network instead (public/data/pengangkutan-awam/rel.json):
- * data.gov.my has no live train positions, so lines + stations + scheduled headway.
- * Tapping a station opens a place panel (StationDetail): every line at that name
+ * The pseudo-feed "rel" shows the Rapid KL rail network instead, on one MapLibre map (Rail3D: 2D =
+ * flat, 3D = tilted, the switch animates between them) - data.gov.my has no live train positions, so
+ * lines + stations + timetable trains. Tapping a station opens a place panel (StationDetail): every line at that name
  * (interchanges), headway, the stations either side, OKU, directions, "Dari sini"/"Ke sini".
  * URL: ?feed= (else the last feed from localStorage), ?laluan= (bus route), ?stesen= (rail station).
  * The rail journey planner (rail-route.ts) counts stops + changes from rel.json only - no live times.
@@ -35,7 +38,11 @@ const RAIL = "rel";
 const POLL_MS = 30_000;
 const IDLE_MS = 10 * 60_000;
 const ACTIVITY = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
-const MAP_BOX = "mt-4 h-[70vh] max-h-180 min-h-96 overflow-hidden";
+// The full screen under the sticky navbar (h-14), across the whole page column.
+const MAP_BOX = "relative h-[calc(100dvh-3.5rem)] min-h-128 overflow-hidden";
+/** Every card floating on the map: one look for the rail and bus views. */
+const CARD =
+  "rounded-xl bg-white/95 text-gray-950 shadow-lg ring-1 ring-gray-950/10 backdrop-blur-sm dark:bg-gray-900/95 dark:text-white dark:ring-white/10";
 const FEED_KEY = "pengangkutan-awam:feed";
 const PILL =
   "rounded-full border border-gray-950/10 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-60 dark:border-white/10 dark:text-gray-200 dark:hover:bg-gray-800";
@@ -59,6 +66,114 @@ const MapSkeleton = () => (
   <div className="relative h-full">
     <Skeleton className="h-full rounded-none" />
     <span className="sr-only">Memuatkan…</span>
+  </div>
+);
+
+/**
+ * The map box: the map fills it and everything else floats on it. A toolbar along the top (`bar`);
+ * its height goes into --map-bar, which the cards and Rail3D's tools use
+ * to sit under it. Cards (`cards`) stack top-left under the bar from sm, along the bottom on phones;
+ * `legend` sits bottom-left from sm.
+ */
+function MapFrame({
+  boxRef,
+  className,
+  bar,
+  cards,
+  legend,
+  children,
+}: {
+  boxRef?: React.Ref<HTMLDivElement>;
+  className?: string;
+  bar: React.ReactNode;
+  cards?: React.ReactNode;
+  legend?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const barEl = useRef<HTMLDivElement>(null);
+  const [barH, setBarH] = useState(52);
+  useEffect(() => {
+    const el = barEl.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setBarH(el.offsetTop + el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={boxRef} className={cn(MAP_BOX, className)} style={{ "--map-bar": `${barH}px` } as React.CSSProperties}>
+      {children}
+      <div ref={barEl} className={"pointer-events-none absolute inset-x-3 top-3 z-30 flex flex-wrap items-start gap-2 *:pointer-events-auto"}>
+        {bar}
+      </div>
+      {cards && (
+        <div className="pointer-events-none absolute inset-x-2 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex max-h-[45%] flex-col justify-end gap-2 overflow-y-auto *:pointer-events-auto sm:inset-x-auto sm:top-[calc(var(--map-bar)+0.75rem)] sm:bottom-auto sm:left-3 sm:max-h-[calc(100%-var(--map-bar)-7rem)] sm:w-80 sm:justify-start">
+          {cards}
+        </div>
+      )}
+      {legend && <div className={cn(CARD, "absolute bottom-3 left-3 z-10 hidden max-w-[calc(100%-16rem)] px-3 py-2 text-xs/5 sm:block")}>{legend}</div>}
+    </div>
+  );
+}
+
+/** 2D or 3D, kept in ?pandangan= so a link opens the same one. */
+function useView() {
+  const [view, setView] = useState<View>(() => (param("pandangan") === "3d" ? "3d" : "2d"));
+  useEffect(() => setParam("pandangan", view === "3d" ? "3d" : null), [view]);
+  return [view, setView] as const;
+}
+
+/**
+ * Full screen = the map box fixed over the page (works on iPhone, which has no element fullscreen),
+ * plus the Fullscreen API where there is one, to hide the browser's own bars.
+ */
+function useFullscreen() {
+  const box = useRef<HTMLDivElement>(null);
+  const [full, setFull] = useState(false);
+  const setFullscreen = (on: boolean) => {
+    setFull(on);
+    if (on) box.current?.requestFullscreen?.().catch(() => { });
+    else if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
+  };
+  useEffect(() => {
+    if (!full) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFullscreen(false);
+    // Esc in native full screen exits it without a keydown; follow it.
+    const onChange = () => !document.fullscreenElement && setFull(false);
+    addEventListener("keydown", onKey);
+    document.addEventListener("fullscreenchange", onChange);
+    return () => {
+      removeEventListener("keydown", onKey);
+      document.removeEventListener("fullscreenchange", onChange);
+    };
+  }, [full]);
+  const className = cn(full && "fixed inset-0 z-60 mt-0 h-dvh min-h-0 bg-gray-100 dark:bg-gray-950");
+  return { box, full, setFullscreen, className };
+}
+
+/** Right end of the bar: the map's camera buttons (drawn here by Rail3D, into `slot`), then 2D/3D. */
+const ViewControls = ({ view, onChange, slot }: { view: View; onChange: (v: View) => void; slot: (el: HTMLDivElement | null) => void }) => (
+  <div className="flex flex-wrap items-start gap-2 sm:ml-auto">
+    <div ref={slot} className="contents" />
+    <ViewSwitch view={view} onChange={onChange} />
+  </div>
+);
+
+const ViewSwitch = ({ view, onChange }: { view: View; onChange: (v: View) => void }) => (
+  <div className={cn(CARD, "flex gap-1 p-1")} role="group" aria-label="Paparan peta">
+    {(["2d", "3d"] as const).map((v) => (
+      <button
+        key={v}
+        type="button"
+        onClick={() => onChange(v)}
+        aria-pressed={view === v}
+        className={cn(
+          "rounded-lg px-3 py-1 text-sm font-semibold uppercase",
+          view === v ? "bg-sky-600 text-white" : "text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800",
+        )}
+      >
+        {v}
+      </button>
+    ))}
   </div>
 );
 
@@ -90,24 +205,18 @@ export default function PengangkutanAwamMap({ feeds }: { feeds: Feed[] }) {
   };
   if (!feed)
     return (
-      <div>
-        <div className="flex flex-wrap items-end gap-3 px-2">
-          <Skeleton className="h-16 w-full sm:w-80" />
-          <Skeleton className="h-16 w-full sm:w-96" />
-        </div>
-        <div className={MAP_BOX}>
-          <MapSkeleton />
-        </div>
+      <div className={MAP_BOX}>
+        <MapSkeleton />
       </div>
     );
 
   const feedSelect = (
     <Select
-      label="Operator"
+      ariaLabel="Operator"
       value={feed}
       onChange={(v) => pickFeed(String(v))}
       options={feeds.map((f) => ({ value: f.id, label: `${f.label} (${f.region})` }))}
-      className="w-full sm:w-80"
+      className="min-w-0 flex-1 shadow-lg sm:w-72 sm:flex-none"
     />
   );
   return feed === RAIL ? <RailView feedSelect={feedSelect} /> : <BusView key={feed} feed={feed} feeds={feeds} feedSelect={feedSelect} />;
@@ -125,7 +234,13 @@ function BusView({ feed, feeds, feedSelect }: { feed: string; feeds: Feed[]; fee
   const [data, setData] = useState<Payload | null>(null);
   const [loading, setLoading] = useState(true);
   const [now, setNow] = useState(Date.now());
-  const [lines, setLines] = useState<MapLine[]>([]);
+  // Route lines by route_id, loaded for the picked route and the picked bus; buses snap onto them.
+  const [paths, setPaths] = useState<Record<string, Path[]>>({});
+  const [stops, setStops] = useState<{ list: BusStop[]; route: string[] } | null>(null);
+  const [selStop, setSelStop] = useState<number | null>(null);
+  const [view, setView] = useView();
+  const fs = useFullscreen();
+  const [camHost, setCamHost] = useState<HTMLDivElement | null>(null);
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
@@ -208,7 +323,6 @@ function BusView({ feed, feeds, feedSelect }: { feed: string; feeds: Feed[]; fee
           .sort((a, b) => a.km - b.km)[0];
         if (!best) return setNear({ text: "tiada bas untuk dipilih" });
         setPicked(best.v.id);
-        window.dispatchEvent(new CustomEvent(POINTS_MAP_FOCUS, { detail: { id: best.v.id } }));
         const km = best.km < 1 ? `${Math.round(best.km * 1000)} m` : `${best.km.toFixed(1)} km`;
         setNear({ text: `bas terdekat ${km} dari anda (${best.v.route === "-" ? "laluan tidak diketahui" : `Laluan ${best.v.route}`})` });
       },
@@ -216,84 +330,186 @@ function BusView({ feed, feeds, feedSelect }: { feed: string; feeds: Feed[]; fee
     );
   };
 
-  // The picked route's line(s): every route_id riding under that number.
+  // The picked route's line(s) and stops: every route_id riding under that number.
   const routeIds = useMemo(
-    () => [...new Set(shown.map((v) => v.routeId).filter(Boolean))].sort().join(","),
+    () => (active && active !== "-" ? [...new Set(shown.map((v) => v.routeId).filter(Boolean))].sort().join(",") : ""),
     [active, data], // eslint-disable-line react-hooks/exhaustive-deps
   );
+  const pickedRoute = (picked && vehicles.find((v) => v.id === picked)?.routeId) || "";
   useEffect(() => {
-    setLines([]);
-    if (!active || active === "-" || !routeIds) return;
+    const want = [...new Set([...routeIds.split(","), pickedRoute].filter((id) => id && !(id in paths)))];
+    if (!want.length) return;
     let stop = false;
     Promise.all(
-      routeIds.split(",").map((id) =>
+      want.map((id) =>
         fetch(`/data/pengangkutan-awam/${feed}/${encodeURIComponent(id)}.json`)
-          .then((r) => (r.ok ? (r.json() as Promise<[number, number][][]>) : []))
-          .catch(() => []),
+          .then((r) => (r.ok ? (r.json() as Promise<Path[]>) : []))
+          .catch(() => [] as Path[])
+          .then((p) => [id, p] as const),
       ),
-    ).then((all) => !stop && setLines(all.flat().map((coordinates) => ({ coordinates, color: "#0284c7", width: 4 }))));
+    ).then((got) => !stop && setPaths((old) => ({ ...old, ...Object.fromEntries(got) })));
     return () => {
       stop = true;
     };
-  }, [feed, active, routeIds]);
+  }, [feed, routeIds, pickedRoute]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    setStops(null);
+    setSelStop(null);
+    if (!routeIds) return;
+    let stop = false;
+    const ids = routeIds.split(",");
+    Promise.all(
+      ids.map((id) =>
+        fetch(`/data/pengangkutan-awam/${feed}/${encodeURIComponent(id)}.stops.json`)
+          .then((r) => (r.ok ? (r.json() as Promise<BusStop[]>) : []))
+          .catch(() => [] as BusStop[]),
+      ),
+    ).then((all) => !stop && setStops({ list: all.flat(), route: all.flatMap((l, i) => l.map(() => ids[i])) }));
+    return () => {
+      stop = true;
+    };
+  }, [feed, routeIds]);
+  const lines: RouteLine[] = useMemo(
+    () => (routeIds ? routeIds.split(",").flatMap((id) => (paths[id] ?? []).map((coordinates) => ({ coordinates, color: "#0284c7" }))) : []),
+    [routeIds, paths],
+  );
 
-  const points: MapPoint[] = shown.map((v) => ({
-    id: v.id,
-    lat: v.lat,
-    lng: v.lng,
-    title: v.route === "-" ? "Laluan tidak diketahui" : `Laluan ${v.route}`,
-    subtitle: v.routeName || undefined,
-    detail: [v.plate, v.at ? `kedudukan ${ago(v.at, now)}` : ""].filter(Boolean).join(" · "),
-    badge: v.route === "-" ? undefined : v.route.length > 7 ? `${v.route.slice(0, 6)}…` : v.route,
-    markerClass: "bg-sky-600 text-white dark:bg-sky-500",
-  }));
+  // Each bus on its route line (GPS drifts into buildings and rivers), as metres along it: the map
+  // drives it on along the road until the next position corrects it - at its reported speed, else
+  // the speed it actually made between its last two positions on the same line. Off its route
+  // (depot runs, detours) or with no route line loaded: the raw position, glided to.
+  // Memoised: a new array every render would restart every bus's glide.
+  const prevSnap = useRef(new Map<string, { at: number; snap: Snap }>());
+  const { onMap, snaps } = useMemo(() => {
+    const snaps = new Map<string, Snap>();
+    const onMap: Vehicle[] = shown.map((v) => {
+      const p = paths[v.routeId];
+      const s = p?.length ? snap(p, v.lng, v.lat, v.bearing ?? null) : null;
+      if (s) snaps.set(v.id, s);
+      const prev = prevSnap.current.get(v.id);
+      let speed = v.speed ?? null;
+      if (speed == null && s && prev && prev.snap.path === s.path && v.at > prev.at) {
+        // Made good along the route; capped at 25 m/s (90 km/h) against a bad fix.
+        speed = Math.min(25, Math.max(0, (s.along - prev.snap.along) / (v.at - prev.at)));
+      }
+      if (s && (!prev || v.at > prev.at)) prevSnap.current.set(v.id, { at: v.at, snap: s });
+      return {
+        id: v.id,
+        lng: s?.lng ?? v.lng,
+        lat: s?.lat ?? v.lat,
+        bearing: s?.bearing ?? v.bearing ?? null,
+        route: s ? p[s.path] : null,
+        along: s?.along,
+        speed,
+        at: v.at,
+        label: v.route === "-" ? "?" : v.route.length > 5 ? `${v.route.slice(0, 4)}…` : v.route,
+      };
+    });
+    return { onMap, snaps };
+  }, [data, active, paths]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sel = picked ? shown.find((v) => v.id === picked) : undefined;
   const current = feeds.find((f) => f.id === feed)!;
 
   return (
-    <div>
-      <div className="flex flex-wrap items-end gap-3 px-2">
-        {feedSelect}
-        <Select
-          label="Laluan"
-          value={active}
-          onChange={(v) => pickRoute(String(v))}
-          options={[{ value: "", label: `Semua laluan (${routes.length})` }, ...routes]}
-          className="w-full sm:w-96"
-        />
-        <button type="button" onClick={nearest} disabled={loading || near.busy || !shown.length} className={PILL}>
-          Bas terdekat
-        </button>
-        <p className="py-2 text-sm/6 text-gray-600 dark:text-gray-400" aria-live="polite">
+    <MapFrame
+      boxRef={fs.box}
+      className={fs.className}
+      bar={
+        <>
+          {feedSelect}
+          <Select
+            ariaLabel="Laluan"
+            value={active}
+            onChange={(v) => pickRoute(String(v))}
+            options={[{ value: "", label: `Semua laluan (${routes.length})` }, ...routes]}
+            searchable
+            className="min-w-0 flex-1 shadow-lg sm:w-72 sm:flex-none"
+          />
+          <button type="button" onClick={nearest} disabled={loading || near.busy || !shown.length} className={cn(CARD, "px-3 py-2 text-sm font-medium disabled:opacity-60")}>
+            Bas terdekat
+          </button>
+          <ViewControls view={view} onChange={setView} slot={setCamHost} />
+        </>
+      }
+      cards={
+        sel || (stops && selStop != null && stops.list[selStop]) ? (
+          <>
+            {stops && selStop != null && stops.list[selStop] && (
+              <div className={cn(CARD, "relative shrink-0")}>
+                <button
+                  type="button"
+                  onClick={() => setSelStop(null)}
+                  aria-label="Tutup"
+                  className="absolute top-3 right-3 rounded-full p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                >
+                  <X className="size-4" />
+                </button>
+                <BusStopDetail
+                  stop={stops.list[selStop]}
+                  paths={paths[stops.route[selStop]] ?? []}
+                  route={vehicles.find((v) => v.routeId === stops.route[selStop]) ?? shown[0]}
+                  buses={shown.filter((v) => v.routeId === stops.route[selStop])}
+                  snaps={snaps}
+                  onBus={setPicked}
+                />
+              </div>
+            )}
+            {sel && (
+              <div className={cn(CARD, "relative shrink-0 p-4 pr-10")}>
+                <button
+                  type="button"
+                  onClick={() => setPicked(null)}
+                  aria-label="Tutup"
+                  className="absolute top-3 right-3 rounded-full p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                >
+                  <X className="size-4" />
+                </button>
+                <h3 className="font-semibold">{sel.route === "-" ? "Laluan tidak diketahui" : `Laluan ${sel.route}`}</h3>
+                {sel.routeName && <p className="text-sm/6 text-gray-600 dark:text-gray-400">{sel.routeName}</p>}
+                <p className="mt-1 text-xs/5 text-gray-500 dark:text-gray-400">{[sel.plate, sel.at ? `kedudukan ${ago(sel.at, now)}` : ""].filter(Boolean).join(" · ")}</p>
+                {sel.route !== "-" && sel.route !== active && (
+                  <button type="button" onClick={() => pickRoute(sel.route)} className={cn(PILL, "mt-3")}>
+                    Tunjuk laluan ini sahaja
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        ) : (
+          !loading &&
+          !shown.length && (
+            <p className={cn(CARD, "shrink-0 p-4 text-sm/6 text-gray-600 dark:text-gray-300")}>
+              {data?.error ?? `Tiada kedudukan sah daripada ${current.label} sekarang - mungkin di luar waktu operasi, atau sumber tidak menghantar kedudukan.`}
+            </p>
+          )
+        )
+      }
+      legend={
+        <p className="text-gray-600 dark:text-gray-300" aria-live="polite">
           {loading ? (
             <Skeleton className="inline-block h-4 w-56 align-middle" />
           ) : (
-            `${shown.length} kenderaan · ${paused ? "kemas kini dijeda (tiada aktiviti) - sentuh atau tatal untuk sambung" : "dikemas kini setiap 30 saat"}${data?.stale ? " · data simpanan" : ""}${active && lines.length ? " · garisan laluan dipaparkan" : ""}${near.text ? ` · ${near.text}` : ""}`
+            `${shown.length} kenderaan · ${paused ? "kemas kini dijeda (tiada aktiviti) - sentuh atau tatal untuk sambung" : "dikemas kini setiap 30 saat"}${data?.stale ? " · data simpanan" : ""}${active && lines.length ? " · garisan laluan dipaparkan" : ""}${stops?.list.length ? ` · ${stops.list.length} hentian` : ""}${near.text ? ` · ${near.text}` : ""}`
           )}
         </p>
-      </div>
-      <div className={MAP_BOX}>
-        {points.length > 0 ? (
-          <PointsMap
-            // Remount when the route line arrives so the map refits to it.
-            key={`${feed}:${active}:${lines.length}`}
-            points={points}
-            lines={lines}
-            focusZoom={14}
-            fallbackLabel="Peta tak dapat dipapar di peranti ini"
-            searchPlaceholder="Cari laluan atau bas…"
-            initialId={picked && shown.some((v) => v.id === picked) ? picked : undefined}
-            onSelect={setPicked}
-          />
-        ) : loading ? (
-          <MapSkeleton />
-        ) : (
-          <div className="flex h-full items-center justify-center px-6 text-center text-sm/6 text-gray-600 dark:text-gray-400">
-            {data?.error ??
-              `Tiada kedudukan sah daripada ${current.label} sekarang - mungkin di luar waktu operasi, atau sumber tidak menghantar kedudukan.`}
-          </div>
-        )}
-      </div>
-    </div>
+      }
+    >
+      <Suspense fallback={<MapSkeleton />}>
+        <Rail3D
+          className="h-full w-full"
+          view={view}
+          route={lines.length ? lines : null}
+          vehicles={onMap}
+          vehicle={picked}
+          onVehicle={setPicked}
+          stops={stops?.list ?? null}
+          onStop={setSelStop}
+          fullscreen={fs.full}
+          onFullscreen={fs.setFullscreen}
+          cameraHost={camHost}
+        />
+      </Suspense>
+    </MapFrame>
   );
 }
 
@@ -304,10 +520,11 @@ function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  // Which view of the same network is on screen. Defaults to 2D: the flat map is the one that opens
-  // fast, and 3D is the extra.
-  const [view, setView] = useState<"2d" | "3d">(() => (param("pandangan") === "3d" ? "3d" : "2d"));
+  const [planOpen, setPlanOpen] = useState(false);
+  const [view, setView] = useView();
   const [trainInfo, setTrainInfo] = useState("");
+  const fs = useFullscreen();
+  const [camHost, setCamHost] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setSelected(param("stesen"));
@@ -317,189 +534,195 @@ function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
       .catch(() => setError(true));
   }, []);
 
-  // Keep the view in the URL so a link opens the same one, and reset the train readout on a switch.
-  useEffect(() => {
-    setParam("pandangan", view === "3d" ? "3d" : null);
-    setTrainInfo("");
-  }, [view]);
+  useEffect(() => setTrainInfo(""), [view]);
 
   const onSelect = (id: string | null) => {
     setSelected(id);
     setParam("stesen", id);
   };
 
-  const byId = new Map(rail?.lines.map((l) => [l.id, l]));
   const names = useMemo(() => (rail ? stationNames(rail.stations) : []), [rail]);
   const journey = useMemo(() => (rail && from && to ? planRoute(rail.stations, from, to) : null), [rail, from, to]);
 
-  // A planned journey replaces the network: only its stations and its stretch of each line, thick.
-  const lines: MapLine[] = journey
-    ? journey.legs.map((leg) => {
-      const l = byId.get(leg.line);
-      return {
-        coordinates: l?.shapes[0] ? sliceShape(l.shapes[0], leg.from, leg.to) : leg.path.map((s) => [s.lng, s.lat] as [number, number]),
-        color: l?.color ?? "#0284c7",
-        width: 7,
-      };
-    })
-    : (rail?.lines ?? [])
-      .filter((l) => !line || l.id === line)
-      .flatMap((l) => l.shapes.map((coordinates) => ({ coordinates, color: l.color, width: 4 })));
-  // Interchanges are one row per line at the same spot: label the name once.
-  const named = new Set<string>();
-  const stations = journey ? journey.legs.flatMap((leg) => leg.path) : (rail?.stations ?? []).filter((s) => !line || s.line === line);
-  const points: MapPoint[] = [...new Map(stations.map((s) => [s.id, s])).values()].map((s) => {
-    const l = byId.get(s.line);
-    const label = named.has(s.name) ? undefined : (named.add(s.name), s.name);
-    return {
-      id: s.id,
-      lat: s.lat,
-      lng: s.lng,
-      title: s.name,
-      label,
-      subtitle: l ? `${l.name} · ${s.id}` : s.id,
-      detail: [l?.headway ? `Tren setiap ${l.headway[0]}-${l.headway[1]} minit (jadual)` : "", s.oku ? "Mesra OKU" : ""]
-        .filter(Boolean)
-        .join(" · "),
-      color: l?.color,
-    };
-  });
+  // A planned journey is drawn over the network, thick, and framed. Memoised: a new array would
+  // refit the map on every render.
+  const route = useMemo(
+    () =>
+      journey?.legs.map((leg) => {
+        const l = rail?.lines.find((x) => x.id === leg.line);
+        return {
+          coordinates: l?.shapes[0] ? sliceShape(l.shapes[0], leg.from, leg.to) : leg.path.map((s) => [s.lng, s.lat] as [number, number]),
+          color: l?.color ?? "#0284c7",
+        };
+      }) ?? null,
+    [journey, rail],
+  );
   const stationOptions = (none: string) => [{ value: "", label: none }, ...names.map((n) => ({ value: n, label: n }))];
 
-  return (
-    <div>
-      <div className="flex flex-wrap items-end gap-3 px-2">
-        {feedSelect}
-        <Select
-          label="Laluan"
-          value={line}
-          onChange={(v) => setLine(String(v))}
-          options={[
-            { value: "", label: `Semua laluan (${rail?.lines.length ?? 0})` },
-            ...(rail?.lines ?? []).map((l) => ({ value: l.id, label: `${l.name} - ${l.ends}` })),
-          ]}
-          className="w-full sm:w-96"
-        />
-        <div>
-          <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">Paparan</span>
-          <div className="flex gap-1 rounded-lg border border-gray-950/10 p-1 dark:border-white/10" role="group" aria-label="Paparan peta">
-            {(["2d", "3d"] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                onClick={() => setView(v)}
-                aria-pressed={view === v}
-                className={`rounded-md px-3 py-1.5 text-sm font-semibold uppercase ${
-                  view === v ? "bg-sky-600 text-white" : "text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
-                }`}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-        </div>
-        <p className="py-2 text-sm/6 text-gray-600 dark:text-gray-400">
-          {view === "3d"
-            ? "Peta 3D: trek di atas jejambat, di dalam terowong dan di aras tanah. Kedudukan tren daripada jadual, bukan langsung."
-            : "Peta rangkaian dan stesen. Kedudukan tren langsung tidak disediakan oleh data.gov.my."}
-        </p>
-      </div>
-      {rail ? (
-        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 px-2 text-xs/5 text-gray-600 dark:text-gray-400" aria-label="Warna laluan">
-          {rail.lines.map((l) => (
-            <li key={l.id} className="flex items-center gap-1.5">
-              <span className="h-1.5 w-4 rounded-full" style={{ backgroundColor: l.color }} aria-hidden="true" />
-              {l.name}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        !error && <Skeleton className="mx-2 mt-3 h-5 w-2/3" />
-      )}
+  const fromHere = (name: string) => {
+    setFrom(name);
+    setPlanOpen(true);
+  };
+  const toHere = (name: string) => {
+    setTo(name);
+    setPlanOpen(true);
+  };
 
-      <section aria-labelledby="rancang-perjalanan" className="mt-6 px-2">
-        <h2 id="rancang-perjalanan" className="text-base font-semibold tracking-tight">
-          Rancang perjalanan
-        </h2>
-        <div className="mt-2 flex flex-wrap items-end gap-3">
-          <Select label="Dari" value={from} onChange={(v) => setFrom(String(v))} options={stationOptions("Pilih stesen")} className="w-full sm:w-72" />
-          <Select label="Ke" value={to} onChange={(v) => setTo(String(v))} options={stationOptions("Pilih stesen")} className="w-full sm:w-72" />
-          <button
-            type="button"
-            onClick={() => {
-              setFrom(to);
-              setTo(from);
-            }}
-            disabled={!from && !to}
-            className={PILL}
-          >
-            Tukar arah
-          </button>
-          {(from || to) && (
+  // The line colours, opened from the map tools ("Warna laluan"); each line filters the map, like
+  // the Laluan select.
+  const legend = rail && (
+    <>
+      <ul className="grid gap-0.5" aria-label="Warna laluan">
+        {rail.lines.map((l) => (
+          <li key={l.id}>
             <button
               type="button"
-              onClick={() => {
-                setFrom("");
-                setTo("");
-              }}
-              className={PILL}
+              aria-pressed={line === l.id}
+              onClick={() => setLine(line === l.id ? "" : l.id)}
+              className="flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-gray-700 hover:bg-gray-100 aria-pressed:bg-sky-600/15 aria-pressed:font-medium dark:text-gray-300 dark:hover:bg-gray-800"
             >
-              Kosongkan
+              <span className="h-1.5 w-4 shrink-0 rounded-full" style={{ backgroundColor: l.color }} aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                {l.name}
+                <span className="block text-[11px] text-gray-500 dark:text-gray-400">{l.ends}</span>
+              </span>
             </button>
-          )}
-        </div>
-        {from && to && rail && <JourneySteps journey={journey} rail={rail} same={from === to} />}
-      </section>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-gray-500 dark:text-gray-400">Tren ikut jadual, bukan kedudukan langsung.</p>
+    </>
+  );
 
-      <div className={MAP_BOX}>
-        {rail ? (
-          view === "3d" ? (
-            <Suspense fallback={<div className="grid h-full place-items-center text-sm text-gray-600 dark:text-gray-400">Memuatkan peta 3D…</div>}>
-              <Rail3D
-                className="h-full w-full"
-                onStation={(s) => onSelect(s ? s.id : null)}
-                onTrain={(t) => t && setTrainInfo(`${t.line.name} ke ${headTo(t.dir.headsign)} · ${t.kmh} km/j`)}
-              />
-            </Suspense>
-          ) : (
-            <PointsMap
-              key={`${line}:${journey ? `${from}>${to}` : ""}`}
-              points={points}
-              lines={lines}
-              focusZoom={14}
-              fallbackLabel="Peta tak dapat dipapar di peranti ini"
-              searchPlaceholder="Cari stesen…"
-              initialId={selected && points.some((p) => p.id === selected) ? selected : undefined}
-              onSelect={onSelect}
-              renderDetail={(p, select) => (
-                <StationDetail rail={rail} id={p.id} shownLine={journey ? "-" : line} select={select} onFrom={setFrom} onTo={setTo} />
-              )}
-            />
-          )
-        ) : error ? (
-          <div className="flex h-full items-center justify-center text-sm/6 text-gray-600 dark:text-gray-400">Peta rel tidak dapat dimuatkan.</div>
-        ) : (
-          <MapSkeleton />
-        )}
-      </div>
-
-      {view === "3d" && rail && selected && (
-        <div className="mx-2 mt-3">
-          {/* The same panel the 2D map opens, so a station reads identically in both views. */}
-          <StationDetail
-            rail={rail}
-            id={selected}
-            shownLine={journey ? "-" : line}
-            select={onSelect}
-            onFrom={setFrom}
-            onTo={setTo}
+  return (
+    <MapFrame
+      boxRef={fs.box}
+      className={fs.className}
+      bar={
+        <>
+          {feedSelect}
+          <Select
+            ariaLabel="Cari stesen"
+            value=""
+            placeholder="Cari stesen…"
+            onChange={(v) => {
+              const st = rail?.stations.find((x) => x.name === v);
+              if (st) onSelect(st.id);
+            }}
+            options={names.map((n) => ({ value: n, label: n }))}
+            searchable
+            className="min-w-0 flex-1 shadow-lg sm:w-56 sm:flex-none"
           />
-        </div>
+          <Select
+            ariaLabel="Laluan"
+            value={line}
+            onChange={(v) => setLine(String(v))}
+            options={[
+              { value: "", label: `Semua laluan (${rail?.lines.length ?? 0})` },
+              ...(rail?.lines ?? []).map((l) => ({ value: l.id, label: `${l.name} - ${l.ends}` })),
+            ]}
+            className="min-w-0 flex-1 shadow-lg sm:w-60 sm:flex-none"
+          />
+          <ViewControls view={view} onChange={setView} slot={setCamHost} />
+        </>
+      }
+      cards={
+        rail && (
+          <>
+            <section aria-labelledby="rancang-perjalanan" className={cn(CARD, "shrink-0 p-3")}>
+              <button
+                type="button"
+                id="rancang-perjalanan"
+                onClick={() => setPlanOpen(!planOpen)}
+                aria-expanded={planOpen}
+                className="flex w-full items-center justify-between text-sm font-semibold tracking-tight"
+              >
+                Rancang perjalanan
+                <ChevronDown className={cn("size-4 transition-transform", planOpen && "rotate-180")} aria-hidden="true" />
+              </button>
+              {planOpen && (
+                <div className="mt-3 space-y-2">
+                  <Select label="Dari" value={from} onChange={(v) => setFrom(String(v))} options={stationOptions("Pilih stesen")} searchable className="w-full" />
+                  <Select label="Ke" value={to} onChange={(v) => setTo(String(v))} options={stationOptions("Pilih stesen")} searchable className="w-full" />
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFrom(to);
+                        setTo(from);
+                      }}
+                      disabled={!from && !to}
+                      className={PILL}
+                    >
+                      Tukar arah
+                    </button>
+                    {(from || to) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFrom("");
+                          setTo("");
+                        }}
+                        className={PILL}
+                      >
+                        Kosongkan
+                      </button>
+                    )}
+                  </div>
+                  {from && to && <JourneySteps journey={journey} rail={rail} same={from === to} />}
+                </div>
+              )}
+            </section>
+            {selected && (
+              <div className={cn(CARD, "relative shrink-0")}>
+                <button
+                  type="button"
+                  onClick={() => onSelect(null)}
+                  aria-label="Tutup"
+                  className="absolute top-3 right-3 rounded-full p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                >
+                  <X className="size-4" />
+                </button>
+                <StationDetail rail={rail} id={selected} shownLine={journey ? "-" : line} select={onSelect} onFrom={fromHere} onTo={toHere} />
+              </div>
+            )}
+          </>
+        )
+      }
+    >
+      {/* The map doesn't wait for rel.json (it loads its own network): mounting it at once lets it
+        take over the previous operator's map instead of rebuilding. */}
+      {!error ? (
+        <Suspense fallback={<MapSkeleton />}>
+          <Rail3D
+            className="h-full w-full"
+            view={view}
+            route={route}
+            line={line}
+            focus={selected}
+            fullscreen={fs.full}
+            onFullscreen={fs.setFullscreen}
+            cameraHost={camHost}
+            onStation={(s) => onSelect(s ? s.id : null)}
+            onLabelPick={(name) => {
+              // Labels are one per place; a place can be several stops. Resolve to the first
+              // stop with that name, which is the id the panel and the URL use everywhere else.
+              const st = rail?.stations.find((x) => x.name.split(" · ")[0] === name);
+              if (st) onSelect(st.id);
+            }}
+            onTrain={(t) => t && setTrainInfo(`${t.line.name} ke ${headTo(t.dir.headsign)} · ${t.kmh} km/j`)}
+            legend={legend}
+          />
+        </Suspense>
+      ) : (
+        <div className="flex h-full items-center justify-center text-sm/6 text-gray-600 dark:text-gray-400">Peta rel tidak dapat dimuatkan.</div>
       )}
-      {view === "3d" && trainInfo && (
-        <p className="mt-2 px-2 font-mono text-xs text-gray-600 dark:text-gray-400">{trainInfo}</p>
+      {trainInfo && !selected && (
+        <p className="pointer-events-none absolute bottom-16 left-1/2 z-20 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-full bg-white/90 px-3 py-1 font-mono text-xs text-gray-700 shadow ring-1 ring-gray-950/10 dark:bg-gray-900/90 dark:text-gray-300 dark:ring-white/10">
+          {trainInfo}
+        </p>
       )}
-    </div>
+    </MapFrame>
   );
 }
 
@@ -543,6 +766,100 @@ function JourneySteps({ journey, rail, same }: { journey: Journey | null; rail: 
       <p className="mt-2 text-xs/5 text-gray-500 dark:text-gray-400">
         Dikira ikut bilangan hentian dan peta rangkaian (setiap tukar laluan dikira seperti beberapa hentian), bukan masa tren sebenar
         atau gangguan semasa. Semak pengumuman Rapid KL sebelum bertolak.
+      </p>
+    </div>
+  );
+}
+
+/** Average bus speed for the "on its way" estimate: Klang Valley stopping service, ~20 km/h. */
+const BUS_MS = 5.5;
+
+/**
+ * A bus stop, laid out like StationDetail: name and code, directions, the weekday timetable from
+ * GTFS (first/last bus, how often), and the buses on this route still before the stop - distance
+ * along the route line and a rough time at an average speed. No official arrival times exist.
+ */
+function BusStopDetail({
+  stop,
+  paths,
+  route,
+  buses,
+  snaps,
+  onBus,
+}: {
+  stop: BusStop;
+  paths: Path[];
+  route: BusPosition | undefined;
+  buses: BusPosition[];
+  snaps: Map<string, Snap>;
+  onBus: (id: string) => void;
+}) {
+  const [lng, lat, name, bearing, first, last, every] = stop;
+  const m = name.match(/^([A-Z]{1,4}\d+[A-Z]?)\s+(.+)$/);
+  const [code, title] = m ? [m[1], m[2]] : ["", name];
+  const at = paths.length ? snap(paths, lng, lat, bearing, 80) : null;
+  const coming = at
+    ? buses
+      .map((v) => ({ v, s: snaps.get(v.id) }))
+      .filter(({ s }) => s && s.path === at.path && s.along < at.along)
+      .map(({ v, s }) => ({ v, m: at.along - s!.along }))
+      .sort((a, b) => a.m - b.m)
+      .slice(0, 3)
+    : [];
+  const directions = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=transit`;
+  return (
+    <div className="p-4 pt-3 sm:pt-4">
+      <h2 className="pr-8 text-xl font-semibold tracking-tight">{title}</h2>
+      <p className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
+        {code && <span className="rounded bg-sky-600 px-1.5 py-0.5 text-xs font-semibold text-white">{code}</span>}
+        Hentian bas
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <a
+          href={directions}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center rounded-full bg-sky-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-sky-700 dark:bg-sky-500 dark:hover:bg-sky-400"
+        >
+          Arah ke sini
+        </a>
+      </div>
+      <div className="mt-4 border-t border-gray-950/5 pt-3 dark:border-white/10">
+        {route && (
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <span className="rounded bg-sky-600 px-1.5 py-0.5 text-xs font-semibold text-white">{route.route}</span>
+            {route.routeName || `Laluan ${route.route}`}
+          </p>
+        )}
+        {first && last && (
+          <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+            Bas pertama {first} · terakhir {last}
+            {every ? ` · setiap ${every[0] === every[1] ? every[0] : `${every[0]}-${every[1]}`} minit` : ""} (jadual hari bekerja)
+          </p>
+        )}
+      </div>
+      <div className="mt-3 border-t border-gray-950/5 pt-3 dark:border-white/10">
+        <p className="text-xs font-medium text-gray-700 dark:text-gray-200">Bas menghampiri</p>
+        {coming.length ? (
+          <ul className="mt-1.5 grid gap-1">
+            {coming.map(({ v, m }) => (
+              <li key={v.id} className="flex items-center justify-between gap-2 text-sm">
+                <span className="tabular-nums">
+                  ~{Math.max(1, Math.round(m / BUS_MS / 60))} min
+                  <span className="text-xs text-gray-500 dark:text-gray-400"> · {m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`} · {v.plate}</span>
+                </span>
+                <button type="button" onClick={() => onBus(v.id)} className="rounded-full border border-gray-950/10 px-2 py-0.5 text-xs font-medium text-gray-700 hover:bg-gray-100 dark:border-white/10 dark:text-gray-200 dark:hover:bg-gray-800">
+                  Lihat
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Tiada bas laluan ini dikesan sebelum hentian ini sekarang.</p>
+        )}
+      </div>
+      <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
+        Anggaran ikut jarak di laluan dan purata 20 km/j, bukan waktu tiba rasmi. Jadual daripada GTFS operator.
       </p>
     </div>
   );

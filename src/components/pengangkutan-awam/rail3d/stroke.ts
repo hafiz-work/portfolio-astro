@@ -26,6 +26,8 @@ export type StrokeOptions = {
    * valley scale, so it is exaggerated - exactly as the 3D live map does. 1 disables it.
    */
   depthScale?: number;
+  /** Dashed: a second line running on track another line already draws. */
+  dashed?: boolean;
 };
 
 /** Apply the depth exaggeration to one y. Positive heights are left alone. */
@@ -74,6 +76,9 @@ export function stroke(
     // map stops reading as 3D.
     depthTest: true,
     worldUnits: false,
+    dashed: opts.dashed ?? false,
+    dashSize: 90, // metres along the track
+    gapSize: 90,
   });
   // A LineMaterial draws in pixels, so it needs the pixel size of the viewport. Callers must update
   // this on resize or every line goes soft and the wrong width.

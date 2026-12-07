@@ -40,6 +40,10 @@ export interface BusPosition {
   plate: string;
   /** Unix seconds of the position. */
   at: number;
+  /** Heading in degrees from north, and speed in m/s, as the vehicle sent them; null when it didn't
+   * (stored copies from before Dec 2026 lack both). */
+  bearing?: number | null;
+  speed?: number | null;
 }
 
 export interface Positions {
@@ -78,6 +82,8 @@ export async function getPositions(feed: FeedId): Promise<Positions | null> {
                 routeName: long,
                 plate: v.plate || v.label,
                 at: v.timestamp,
+                bearing: v.bearing == null ? null : Math.round(v.bearing),
+                speed: v.speed == null ? null : Math.round(v.speed * 10) / 10,
               };
             });
         },
