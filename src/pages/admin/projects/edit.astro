@@ -23,12 +23,10 @@ const projectId =
       </a>
     </AdminPageHeader>
 
-    {
-      projectId != null ? (
-        <ProjectEditor client:only="react" projectId={projectId} />
-      ) : (
-        <p class="admin-help">Missing or invalid project id.</p>
-      )
-    }
+    {projectId != null ? (
+      <ProjectEditor client:only="react" projectId={projectId} />
+    ) : (
+      <p class="admin-help">Missing or invalid project id.</p>
+    )}
   </div>
 </PrivateLayout>

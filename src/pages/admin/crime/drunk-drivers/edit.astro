@@ -93,25 +93,23 @@ const OUTCOMES = [
     <!-- Tabs: same look as the project editor (ProjectEditor.tsx). Panels stay in one form, so Save sends all. -->
     <div class="border-b border-gray-950/5 dark:border-white/10">
       <div id="dd-tabs" class="flex -mb-px overflow-x-auto" role="tablist">
-        {
-          TABS.map((t, i) => (
-            <button
-              type="button"
-              role="tab"
-              data-tab={t.id}
-              aria-selected={i === 0 ? "true" : "false"}
-              class="dd-tab inline-flex shrink-0 items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 aria-selected:border-sky-500 aria-selected:text-gray-950 dark:aria-selected:text-white"
-            >
-              {t.label}
-              {t.count && (
-                <span
-                  data-count={t.id}
-                  class="rounded-full bg-gray-950/5 px-1.5 text-xs/5 text-gray-600 empty:hidden dark:bg-white/10 dark:text-gray-300"
-                />
-              )}
-            </button>
-          ))
-        }
+        {TABS.map((t, i) => (
+          <button
+            type="button"
+            role="tab"
+            data-tab={t.id}
+            aria-selected={i === 0 ? "true" : "false"}
+            class="dd-tab inline-flex shrink-0 items-center gap-1.5 px-4 py-2.5 text-sm font-medium border-b-2 transition-colors border-transparent text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 aria-selected:border-sky-500 aria-selected:text-gray-950 dark:aria-selected:text-white"
+          >
+            {t.label}
+            {t.count && (
+              <span
+                data-count={t.id}
+                class="rounded-full bg-gray-950/5 px-1.5 text-xs/5 text-gray-600 empty:hidden dark:bg-white/10 dark:text-gray-300"
+              />
+            )}
+          </button>
+        ))}
       </div>
     </div>
 
@@ -120,7 +118,9 @@ const OUTCOMES = [
         <h3 class="admin-card-title">Person &amp; incident</h3>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div class="space-y-2 md:col-span-2">
-            <label class="admin-label" for="dd-name">Full name</label>
+            <label class="admin-label" for="dd-name">
+              Full name
+            </label>
             <input
               id="dd-name"
               name="fullName"
@@ -134,16 +134,18 @@ const OUTCOMES = [
                 name="nameUndisclosed"
                 class="h-4 w-4 rounded-lg border-gray-950/10 dark:border-white/10 bg-white dark:bg-white/3 text-sky-600 focus:ring-sky-500/20"
               />
-              <span class="text-sm text-gray-700 dark:text-gray-300"
-                >Name not disclosed yet</span
-              >
+              <span class="text-sm text-gray-700 dark:text-gray-300">
+                Name not disclosed yet
+              </span>
             </label>
             <p id="dd-name-help" class="admin-help">
               Public once published - exactly as in the court record.
             </p>
           </div>
           <div class="space-y-2">
-            <label class="admin-label" for="dd-ic">IC number</label>
+            <label class="admin-label" for="dd-ic">
+              IC number
+            </label>
             <input
               id="dd-ic"
               name="icNumber"
@@ -164,7 +166,9 @@ const OUTCOMES = [
             </p>
           </div>
           <div class="space-y-2">
-            <label class="admin-label" for="dd-age">Age</label>
+            <label class="admin-label" for="dd-age">
+              Age
+            </label>
             <input
               id="dd-age"
               type="number"
@@ -180,7 +184,9 @@ const OUTCOMES = [
           </div>
           <DateInput label="Incident date" name="incidentDate" />
           <div class="space-y-2 md:col-span-2">
-            <label class="admin-label" for="dd-location">Location</label>
+            <label class="admin-label" for="dd-location">
+              Location
+            </label>
             <input
               id="dd-location"
               name="location"
@@ -189,13 +195,16 @@ const OUTCOMES = [
             />
           </div>
           <div class="space-y-2 md:col-span-2">
-            <label class="admin-label" for="dd-details">Details</label>
+            <label class="admin-label" for="dd-details">
+              Details
+            </label>
             <textarea
               id="dd-details"
               name="details"
               maxlength="2000"
               rows="5"
-              class="admin-input"></textarea>
+              class="admin-input"
+            ></textarea>
             <p class="admin-help">Private notes (vehicle, what happened...).</p>
           </div>
         </div>
@@ -271,9 +280,7 @@ const OUTCOMES = [
               class="admin-btn admin-btn-secondary"
             >
               <Sparkles className="h-4 w-4 dd-ai-idle" />
-              <LoaderCircle
-                className="h-4 w-4 dd-ai-busy hidden animate-spin"
-              />
+              <LoaderCircle className="h-4 w-4 dd-ai-busy hidden animate-spin" />
               Check for updates (AI)
             </button>
           </div>
@@ -303,16 +310,17 @@ const OUTCOMES = [
             <DateInput label="Appeal decided on" name="appealDecidedOn" />
             <DateInput label="Last checked" name="lastCheckedOn" />
             <div class="space-y-2 md:col-span-2">
-              <label class="admin-label" for="dd-appeal-notes"
-                >Appeal notes</label
-              >
+              <label class="admin-label" for="dd-appeal-notes">
+                Appeal notes
+              </label>
               <textarea
                 id="dd-appeal-notes"
                 name="appealNotes"
                 maxlength="1000"
                 rows="2"
                 placeholder="Court, what changed"
-                class="admin-input"></textarea>
+                class="admin-input"
+              ></textarea>
               <p class="admin-help">
                 Last checked is set to today when you apply an AI draft. Over 90
                 days = flagged in the list.
@@ -334,8 +342,9 @@ const OUTCOMES = [
               class="w-full"
             />
             <div class="space-y-2">
-              <label class="admin-label" for="dd-alcohol">Alcohol reading</label
-              >
+              <label class="admin-label" for="dd-alcohol">
+                Alcohol reading
+              </label>
               <input
                 id="dd-alcohol"
                 type="number"
@@ -348,9 +357,9 @@ const OUTCOMES = [
               <p id="dd-alcohol-hint" class="admin-help"></p>
             </div>
             <div class="space-y-2">
-              <label class="admin-label" for="dd-licence-months"
-                >Licence disqualified (months)</label
-              >
+              <label class="admin-label" for="dd-licence-months">
+                Licence disqualified (months)
+              </label>
               <input
                 id="dd-licence-months"
                 type="number"
@@ -439,9 +448,9 @@ const OUTCOMES = [
             name="published"
             class="h-4 w-4 rounded-lg border-gray-950/10 dark:border-white/10 bg-white dark:bg-white/3 text-sky-600 focus:ring-sky-500/20"
           />
-          <span class="text-sm text-gray-700 dark:text-gray-300"
-            >Published (needs conviction date, case reference and a source)</span
-          >
+          <span class="text-sm text-gray-700 dark:text-gray-300">
+            Published (needs conviction date, case reference and a source)
+          </span>
         </label>
         <button
           type="button"
@@ -466,15 +475,15 @@ const OUTCOMES = [
   <template id="dd-charge-row">
     <li class="rounded-lg p-4 ring-1 ring-gray-950/10 dark:ring-white/10">
       <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <label class="space-y-2 md:col-span-3"
-          ><span class="admin-label">Charge</span>
+        <label class="space-y-2 md:col-span-3">
+          <span class="admin-label">Charge</span>
           <input
             name="charge.charge"
             maxlength="300"
             placeholder="Seksyen 45A(1) Akta Pengangkutan Jalan 1987 - ..."
             class="admin-input"
-          /></label
-        >
+          />
+        </label>
         <Dropdown
           label="Status"
           name="charge.status"
@@ -483,53 +492,52 @@ const OUTCOMES = [
           class="w-full"
         />
         <DateInput label="Decided on" name="charge.decidedOn" />
-        <label class="space-y-2"
-          ><span class="admin-label">Court + case no.</span>
+        <label class="space-y-2">
+          <span class="admin-label">Court + case no.</span>
           <input
             name="charge.caseNumber"
             maxlength="100"
             placeholder="Mahkamah Majistret Klang, kes no. ..."
             class="admin-input"
-          /></label
-        >
-        <label class="space-y-2 md:col-span-3"
-          ><span class="admin-label">Sentence for this charge</span>
+          />
+        </label>
+        <label class="space-y-2 md:col-span-3">
+          <span class="admin-label">Sentence for this charge</span>
           <textarea
             name="charge.sentence"
             maxlength="500"
             rows="2"
             placeholder="Penjara, denda RM, lesen digantung..."
-            class="admin-input"></textarea></label
-        >
+            class="admin-input"
+          ></textarea>
+        </label>
       </div>
       <button
         type="button"
         data-remove
-        class="admin-btn admin-btn-secondary mt-3 text-xs">Remove charge</button
+        class="admin-btn admin-btn-secondary mt-3 text-xs"
       >
+        Remove charge
+      </button>
     </li>
   </template>
   <template id="dd-victim-row">
     <li class="rounded-lg p-4 ring-1 ring-gray-950/10 dark:ring-white/10">
       <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <label class="space-y-2"
-          ><span class="admin-label">Name</span>
-          <input
-            name="victim.fullName"
-            maxlength="120"
-            class="admin-input"
-          /></label
-        >
-        <label class="space-y-2"
-          ><span class="admin-label">IC number</span>
+        <label class="space-y-2">
+          <span class="admin-label">Name</span>
+          <input name="victim.fullName" maxlength="120" class="admin-input" />
+        </label>
+        <label class="space-y-2">
+          <span class="admin-label">IC number</span>
           <input
             name="victim.icNumber"
             inputmode="numeric"
             maxlength="14"
             autocomplete="off"
             class="admin-input"
-          /></label
-        >
+          />
+        </label>
         <Dropdown
           label="Outcome"
           name="victim.outcome"
@@ -538,43 +546,37 @@ const OUTCOMES = [
           class="w-full"
         />
         <DateInput label="Date of birth" name="victim.dateOfBirth" />
-        <label class="space-y-2"
-          ><span class="admin-label">Age</span>
+        <label class="space-y-2">
+          <span class="admin-label">Age</span>
           <input
             name="victim.age"
             type="number"
             min="0"
             max="120"
             class="admin-input"
-          /></label
-        >
-        <label class="space-y-2 md:col-span-3"
-          ><span class="admin-label">Notes</span>
-          <input
-            name="victim.notes"
-            maxlength="1000"
-            class="admin-input"
-          /></label
-        >
+          />
+        </label>
+        <label class="space-y-2 md:col-span-3">
+          <span class="admin-label">Notes</span>
+          <input name="victim.notes" maxlength="1000" class="admin-input" />
+        </label>
       </div>
       <button
         type="button"
         data-remove
-        class="admin-btn admin-btn-secondary mt-3 text-xs">Remove victim</button
+        class="admin-btn admin-btn-secondary mt-3 text-xs"
       >
+        Remove victim
+      </button>
     </li>
   </template>
   <template id="dd-lawyer-row">
     <li class="rounded-lg p-4 ring-1 ring-gray-950/10 dark:ring-white/10">
       <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <label class="space-y-2"
-          ><span class="admin-label">Name</span>
-          <input
-            name="lawyer.name"
-            maxlength="120"
-            class="admin-input"
-          /></label
-        >
+        <label class="space-y-2">
+          <span class="admin-label">Name</span>
+          <input name="lawyer.name" maxlength="120" class="admin-input" />
+        </label>
         <Dropdown
           label="Side"
           name="lawyer.role"
@@ -582,27 +584,23 @@ const OUTCOMES = [
           placeholder="-"
           class="w-full"
         />
-        <label class="space-y-2"
-          ><span class="admin-label">Firm</span>
-          <input
-            name="lawyer.firm"
-            maxlength="120"
-            class="admin-input"
-          /></label
-        >
+        <label class="space-y-2">
+          <span class="admin-label">Firm</span>
+          <input name="lawyer.firm" maxlength="120" class="admin-input" />
+        </label>
       </div>
       <button
         type="button"
         data-remove
-        class="admin-btn admin-btn-secondary mt-3 text-xs">Remove lawyer</button
+        class="admin-btn admin-btn-secondary mt-3 text-xs"
       >
+        Remove lawyer
+      </button>
     </li>
   </template>
   <dialog id="dd-draft" aria-labelledby="dd-draft-title" class="dd-sheet">
     <div class="flex h-full flex-col">
-      <header
-        class="flex items-center justify-between gap-3 border-b border-gray-950/5 px-5 py-4 dark:border-white/10"
-      >
+      <header class="flex items-center justify-between gap-3 border-b border-gray-950/5 px-5 py-4 dark:border-white/10">
         <h2
           id="dd-draft-title"
           class="text-base font-semibold text-gray-950 dark:text-white"
@@ -613,22 +611,23 @@ const OUTCOMES = [
           type="button"
           data-close
           class="admin-btn admin-btn-secondary px-2!"
-          aria-label="Close"><X className="h-4 w-4" /></button
+          aria-label="Close"
         >
+          <X className="h-4 w-4" />
+        </button>
       </header>
       <div
         id="dd-draft-loading"
         class="flex-1 space-y-4 overflow-y-auto px-5 py-5"
         aria-live="polite"
       >
-        <p
-          class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
-        >
+        <p class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
           <LoaderCircle className="h-4 w-4 animate-spin text-sky-500" />
           <span id="dd-draft-step">Reading the source pages...</span>
           <span
             id="dd-draft-time"
-            class="ml-auto tabular-nums text-xs text-gray-400"></span>
+            class="ml-auto tabular-nums text-xs text-gray-400"
+          ></span>
         </p>
         <div class="dd-shimmer h-16 rounded-lg"></div>
         <div class="dd-shimmer h-16 rounded-lg"></div>
@@ -647,13 +646,11 @@ const OUTCOMES = [
         <p
           id="dd-draft-error-msg"
           class="text-sm text-gray-700 dark:text-gray-300"
-        >
-        </p>
+        ></p>
         <ul
           id="dd-draft-error-sources"
           class="list-disc space-y-1 pl-5 text-sm text-amber-700 dark:text-amber-300"
-        >
-        </ul>
+        ></ul>
         <p class="admin-help">
           A 502 / timeout is the AI provider - try again, or with fewer or
           shorter links.
@@ -674,17 +671,15 @@ const OUTCOMES = [
         <p
           id="dd-draft-summary"
           class="rounded-lg bg-gray-950/3 px-3 py-2 text-sm text-gray-700 dark:bg-white/5 dark:text-gray-300"
-        >
-        </p>
-        <label
-          class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
-        >
+        ></p>
+        <label class="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
           <input
             id="dd-draft-all"
             type="checkbox"
             checked
             class="h-4 w-4 rounded-lg border-gray-950/10 dark:border-white/10 bg-white dark:bg-white/3 text-sky-600 focus:ring-sky-500/20"
-          /> Select all
+          />{" "}
+          Select all
         </label>
         <ul id="dd-draft-items" class="space-y-3"></ul>
         <p
@@ -696,12 +691,9 @@ const OUTCOMES = [
         <ul
           id="dd-draft-notes"
           class="list-disc space-y-1 pl-5 text-sm text-amber-700 wrap-anywhere dark:text-amber-300"
-        >
-        </ul>
+        ></ul>
       </div>
-      <footer
-        class="flex gap-3 border-t border-gray-950/5 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-white/10"
-      >
+      <footer class="flex gap-3 border-t border-gray-950/5 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] dark:border-white/10">
         <button
           type="button"
           id="dd-draft-fill"
@@ -711,9 +703,9 @@ const OUTCOMES = [
           <Check className="h-4 w-4" />
           <span id="dd-draft-fill-label">Fill form</span>
         </button>
-        <button type="button" data-close class="admin-btn admin-btn-secondary"
-          >Close</button
-        >
+        <button type="button" data-close class="admin-btn admin-btn-secondary">
+          Close
+        </button>
       </footer>
     </div>
   </dialog>

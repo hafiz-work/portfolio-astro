@@ -79,25 +79,32 @@ import { TURNSTILE_SITE_KEY as turnstileSiteKey } from "../../lib/constants";
               </div>
             </div>
             <!-- Lucide icons the script swaps in (see icon()). -->
-            <template id="icon-error"><CircleX className="h-4 w-4" /></template>
-            <template id="icon-success"
-              ><CircleCheck className="h-4 w-4" /></template
-            >
-            <template id="icon-spinner"
-              ><span class="terminal-loader w-10" aria-hidden="true"
-              ></span></template
-            >
-            <template id="icon-check"><Check className="h-4 w-4" /></template>
-            <template id="icon-eye"><Eye className="h-4 w-4" /></template>
-            <template id="icon-eye-off"><EyeOff className="h-4 w-4" /></template
-            >
+            <template id="icon-error">
+              <CircleX className="h-4 w-4" />
+            </template>
+            <template id="icon-success">
+              <CircleCheck className="h-4 w-4" />
+            </template>
+            <template id="icon-spinner">
+              <span class="terminal-loader w-10" aria-hidden="true"></span>
+            </template>
+            <template id="icon-check">
+              <Check className="h-4 w-4" />
+            </template>
+            <template id="icon-eye">
+              <Eye className="h-4 w-4" />
+            </template>
+            <template id="icon-eye-off">
+              <EyeOff className="h-4 w-4" />
+            </template>
 
             <div>
               <label
                 for="username"
                 class="mb-1.5 block text-sm/6 font-medium text-gray-950 dark:text-white"
-                >Email</label
               >
+                Email
+              </label>
               <input
                 type="email"
                 id="username"
@@ -115,8 +122,9 @@ import { TURNSTILE_SITE_KEY as turnstileSiteKey } from "../../lib/constants";
                 for="password"
                 data-required
                 class="mb-1.5 block text-sm/6 font-medium text-gray-950 dark:text-white"
-                >Password</label
               >
+                Password
+              </label>
               <div class="relative">
                 <input
                   type="password"
@@ -146,43 +154,37 @@ import { TURNSTILE_SITE_KEY as turnstileSiteKey } from "../../lib/constants";
               Sign in
             </button>
 
-            {
-              turnstileSiteKey && (
-                <div id="turnstile-login" class="flex justify-center" />
-              )
-            }
+            {turnstileSiteKey && (
+              <div id="turnstile-login" class="flex justify-center" />
+            )}
 
-            {
-              turnstileSiteKey && (
-                <p class="text-xs/5 text-gray-500 dark:text-gray-400">
-                  Protected by Cloudflare Turnstile - the Cloudflare{" "}
-                  <a
-                    href="https://www.cloudflare.com/privacypolicy/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="underline hover:text-gray-950 dark:hover:text-white"
-                  >
-                    Privacy Policy
-                  </a>{" "}
-                  applies.
-                </p>
-              )
-            }
+            {turnstileSiteKey && (
+              <p class="text-xs/5 text-gray-500 dark:text-gray-400">
+                Protected by Cloudflare Turnstile - the Cloudflare{" "}
+                <a
+                  href="https://www.cloudflare.com/privacypolicy/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="underline hover:text-gray-950 dark:hover:text-white"
+                >
+                  Privacy Policy
+                </a>{" "}
+                applies.
+              </p>
+            )}
           </form>
         </div>
 
         <!-- Return row -->
         <div class="line-y">
-          <div
-            class="container-main flex flex-wrap items-center gap-x-4 gap-y-3 py-5"
-          >
+          <div class="container-main flex flex-wrap items-center gap-x-4 gap-y-3 py-5">
             <a href="/" class="btn-pill btn-pill-ghost">
               <ChevronLeft className="h-3.5 w-3.5" />
               Back to site
             </a>
-            <span class="font-mono text-xs/6 text-gray-400 dark:text-gray-500"
-              >/admin/login</span
-            >
+            <span class="font-mono text-xs/6 text-gray-400 dark:text-gray-500">
+              /admin/login
+            </span>
           </div>
         </div>
 

@@ -7,17 +7,19 @@ import { FamilyTreesTable } from "../../../components/admin/family/FamilyTreesTa
 
 <PrivateLayout title="Manage Family Trees">
   <div class="space-y-6">
-  <AdminPageHeader
-    title="Family Trees"
-    description="Manage family trees, their members, and public visibility."
-  >
+    <AdminPageHeader
+      title="Family Trees"
+      description="Manage family trees, their members, and public visibility."
+    >
       <a
         slot="actions"
-        href="/admin/family/new" class="admin-btn admin-btn-primary">
+        href="/admin/family/new"
+        class="admin-btn admin-btn-primary"
+      >
         <Plus className="w-4 h-4" />
         New Family Tree
       </a>
-  </AdminPageHeader>
+    </AdminPageHeader>
 
     <FamilyTreesTable client:only="react" />
   </div>

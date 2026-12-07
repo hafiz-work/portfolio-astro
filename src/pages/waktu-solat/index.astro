@@ -27,7 +27,9 @@ const [times, reminder] = await Promise.all([
 ]);
 const day = times?.today ?? null;
 // The plan that answered (lib/fallback): JAKIM, or its mirror.
-const sourceUrl = times?.source.includes("waktusolat") ? "https://waktusolat.app/" : "https://www.e-solat.gov.my/";
+const sourceUrl = times?.source.includes("waktusolat")
+  ? "https://waktusolat.app/"
+  : "https://www.e-solat.gov.my/";
 
 // Monthly table (same cached month as today's times - no extra request).
 const monthLabel = new Intl.DateTimeFormat("ms-MY", {
@@ -35,7 +37,10 @@ const monthLabel = new Intl.DateTimeFormat("ms-MY", {
   month: "long",
   year: "numeric",
 }).format(new Date());
-const weekday = new Intl.DateTimeFormat("ms-MY", { weekday: "short", timeZone: "UTC" });
+const weekday = new Intl.DateTimeFormat("ms-MY", {
+  weekday: "short",
+  timeZone: "UTC",
+});
 const monthRows = (times?.month ?? []).map((d, i) => {
   const ymd = `${today.slice(0, 8)}${String(i + 1).padStart(2, "0")}`;
   const date = new Date(`${ymd}T00:00:00Z`);
@@ -80,13 +85,16 @@ const rows = day
        Inline so a hard load redirects before the page paints; ClientRouter visits
        get ?zone= added up front in PublicLayout. A bad saved zone just resolves to
        the default server-side and is overwritten - no loop. -->
-  <script is:inline data-picked-zone={pickedZone} data-default-zone={defaultZone} set:html={waktuSolatZone} />
+  <script
+    is:inline
+    data-picked-zone={pickedZone}
+    data-default-zone={defaultZone}
+    set:html={waktuSolatZone}
+  />
   <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
     <BackLink />
     <div class="line-y">
-      <h1
-        class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl"
-      >
+      <h1 class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl">
         <TechHeading
           text="Waktu Solat"
           fontSize={96}
@@ -101,17 +109,22 @@ const rows = day
       </p>
     </div>
     <div class="line-y mt-4">
-      <p
-        class="mx-2 font-mono text-sm/6 tracking-widest text-gray-500 uppercase"
-      >
-        {dateLabel}{day && ` · ${formatHijri(day.hijri)}`}
-        {
-          times?.bearing && (
-            <span class="whitespace-nowrap">
-              {" "}· Kiblat {times.bearing} (<a href="/kiblat" class="text-sky-600 hover:underline dark:text-sky-400">kompas</a>)
-            </span>
-          )
-        }
+      <p class="mx-2 font-mono text-sm/6 tracking-widest text-gray-500 uppercase">
+        {dateLabel}
+        {day && ` · ${formatHijri(day.hijri)}`}
+        {times?.bearing && (
+          <span class="whitespace-nowrap">
+            {" "}
+            · Kiblat {times.bearing} (
+            <a
+              href="/kiblat"
+              class="text-sky-600 hover:underline dark:text-sky-400"
+            >
+              kompas
+            </a>
+            )
+          </span>
+        )}
       </p>
     </div>
 
@@ -119,7 +132,9 @@ const rows = day
          The zone Combobox submits it on pick. -->
     <div class="line-y mt-10">
       <form method="get" class="mx-2 flex flex-wrap items-center gap-3">
-        <label for="zone" class="text-sm/6 font-medium">Zon</label>
+        <label for="zone" class="text-sm/6 font-medium">
+          Zon
+        </label>
         <Combobox
           id="zone"
           name="zone"
@@ -129,10 +144,17 @@ const rows = day
           emptyText="Tiada zon sepadan."
           submitOnPick
           value={zone.code}
-          options={SOLAT_ZONES.map((z) => ({ value: z.code, hint: z.code, label: z.daerah, group: z.negeri }))}
+          options={SOLAT_ZONES.map((z) => ({
+            value: z.code,
+            hint: z.code,
+            label: z.daerah,
+            group: z.negeri,
+          }))}
         />
         <noscript>
-          <button type="submit" class="btn-pill btn-pill-primary">Tukar</button>
+          <button type="submit" class="btn-pill btn-pill-primary">
+            Tukar
+          </button>
         </noscript>
         <!-- Shown by the script only where geolocation exists. -->
         <button
@@ -144,7 +166,10 @@ const rows = day
         >
           Guna lokasi saya
         </button>
-        <a href={`/waktu-solat/imsakiah?zone=${zone.code}`} class="btn-pill btn-pill-ghost sm:ml-auto">
+        <a
+          href={`/waktu-solat/imsakiah?zone=${zone.code}`}
+          class="btn-pill btn-pill-ghost sm:ml-auto"
+        >
           Jadual Imsakiah
         </a>
         <a href="/waktu-solat/masjid" class="btn-pill btn-pill-ghost">
@@ -161,12 +186,13 @@ const rows = day
         <p
           id="zone-locate-status"
           class="w-full text-xs/5 text-gray-500 empty:hidden dark:text-gray-400"
-          aria-live="polite"></p>
+          aria-live="polite"
+        ></p>
       </form>
     </div>
 
-    {
-      day ? (
+    {day ? (
+      <>
         <div class="line-y mt-10">
           <dl
             id="waktu-solat"
@@ -209,132 +235,149 @@ const rows = day
             >
               {times?.source}
             </a>
-            {times?.stale && " (data simpanan - sumber tak dapat dicapai sekarang)"}. Imsak, Syuruk dan Dhuha bukan waktu azan.
+            {times?.stale &&
+              " (data simpanan - sumber tak dapat dicapai sekarang)"}
+            . Imsak, Syuruk dan Dhuha bukan waktu azan.
           </p>
         </div>
-      ) : (
-        <div class="line-y mt-10">
-          <p class="mx-2 text-sm/7 text-gray-600 dark:text-gray-400">
-            Waktu solat tak dapat diambil dari JAKIM sekarang. Cuba lagi
-            sebentar, atau semak terus di{" "}
-            <a
-              href="https://www.e-solat.gov.my/"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="font-semibold text-sky-600 hover:underline dark:text-sky-400"
+      </>
+    ) : (
+      <div class="line-y mt-10">
+        <p class="mx-2 text-sm/7 text-gray-600 dark:text-gray-400">
+          Waktu solat tak dapat diambil dari JAKIM sekarang. Cuba lagi sebentar,
+          atau semak terus di{" "}
+          <a
+            href="https://www.e-solat.gov.my/"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-semibold text-sky-600 hover:underline dark:text-sky-400"
+          >
+            e-solat.gov.my
+          </a>
+          .
+        </p>
+      </div>
+    )}
+    {reminder && (
+      <div class="line-y mt-10">
+        <figure class="mx-2 max-w-3xl">
+          <p class="eyebrow">
+            {reminder.kind === "ayat" ? "Ayat hari ini" : "Hadis hari ini"}
+          </p>
+          {reminder.arabic && (
+            <p
+              lang="ar"
+              dir="rtl"
+              class="mt-4 text-3xl/[1.9] text-gray-950 dark:text-white"
             >
-              e-solat.gov.my
-            </a>
-            .
-          </p>
-        </div>
-      )
-    }
-    {
-      reminder && (
-        <div class="line-y mt-10">
-          <figure class="mx-2 max-w-3xl">
-            <p class="eyebrow">
-              {reminder.kind === "ayat" ? "Ayat hari ini" : "Hadis hari ini"}
+              {reminder.arabic}
             </p>
-            {reminder.arabic && (
-              <p
+          )}
+          <blockquote class="mt-4 text-lg/8 whitespace-pre-line text-gray-700 dark:text-gray-300">
+            {reminder.text}
+          </blockquote>
+          <figcaption class="mt-3 font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
+            {reminder.sourceAr && (
+              <span
                 lang="ar"
                 dir="rtl"
-                class="mt-4 text-3xl/[1.9] text-gray-950 dark:text-white"
+                class="font-sans tracking-normal normal-case"
               >
-                {reminder.arabic}
-              </p>
+                {reminder.sourceAr}
+              </span>
             )}
-            <blockquote class="mt-4 text-lg/8 whitespace-pre-line text-gray-700 dark:text-gray-300">
-              {reminder.text}
-            </blockquote>
-            <figcaption class="mt-3 font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
-              {reminder.sourceAr && (
-                <span
-                  lang="ar"
-                  dir="rtl"
-                  class="font-sans tracking-normal normal-case"
-                >
-                  {reminder.sourceAr}
-                </span>
-              )}
-              {reminder.sourceAr && reminder.source && " · "}
-              {reminder.source}
-            </figcaption>
-          </figure>
-        </div>
-      )
-    }
-    {
-      monthRows.length > 0 && (
-        <section
-          id="jadual"
-          data-title={`Jadual Waktu Solat ${monthLabel}`}
-          data-footer={`Hari Jumaat ditebalkan. Sumber: ${times?.source} · hafizbahtiar.com/waktu-solat`}
-          data-zone={`${zone.code} · ${zone.daerah}, ${zone.negeri}${times?.bearing ? ` · Kiblat ${times.bearing}` : ""}`}
-        >
-          <div class="line-y mt-10">
-            <div class="mx-2 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p class="eyebrow">Jadual bulan ini</p>
-                <h2 class="mt-1 text-2xl font-medium tracking-tight capitalize">{monthLabel}</h2>
-              </div>
-              <button type="button" id="jadual-print" class="btn-pill btn-pill-ghost">
-                Cetak jadual
-              </button>
+            {reminder.sourceAr && reminder.source && " · "}
+            {reminder.source}
+          </figcaption>
+        </figure>
+      </div>
+    )}
+    {monthRows.length > 0 && (
+      <section
+        id="jadual"
+        data-title={`Jadual Waktu Solat ${monthLabel}`}
+        data-footer={`Hari Jumaat ditebalkan. Sumber: ${times?.source} · hafizbahtiar.com/waktu-solat`}
+        data-zone={`${zone.code} · ${zone.daerah}, ${zone.negeri}${times?.bearing ? ` · Kiblat ${times.bearing}` : ""}`}
+      >
+        <div class="line-y mt-10">
+          <div class="mx-2 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p class="eyebrow">Jadual bulan ini</p>
+              <h2 class="mt-1 text-2xl font-medium tracking-tight capitalize">
+                {monthLabel}
+              </h2>
             </div>
+            <button
+              type="button"
+              id="jadual-print"
+              class="btn-pill btn-pill-ghost"
+            >
+              Cetak jadual
+            </button>
           </div>
-          <div class="line-y mt-4 overflow-x-auto">
-            <table class="w-full min-w-xl text-left text-sm/6 tabular-nums">
-              <thead class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
-                <tr class="border-b border-gray-950/5 dark:border-white/10">
-                  <th class="px-2 py-2 font-medium">Tarikh</th>
-                  <th class="px-2 py-2 font-medium">Hijri</th>
-                  <th class="px-2 py-2 font-medium">Imsak</th>
-                  <th class="px-2 py-2 font-medium">Subuh</th>
-                  <th class="px-2 py-2 font-medium">Syuruk</th>
-                  <th class="px-2 py-2 font-medium">Zohor</th>
-                  <th class="px-2 py-2 font-medium">Asar</th>
-                  <th class="px-2 py-2 font-medium">Maghrib</th>
-                  <th class="px-2 py-2 font-medium">Isyak</th>
+        </div>
+        <div class="line-y mt-4 overflow-x-auto">
+          <table class="w-full min-w-xl text-left text-sm/6 tabular-nums">
+            <thead class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
+              <tr class="border-b border-gray-950/5 dark:border-white/10">
+                <th class="px-2 py-2 font-medium">Tarikh</th>
+                <th class="px-2 py-2 font-medium">Hijri</th>
+                <th class="px-2 py-2 font-medium">Imsak</th>
+                <th class="px-2 py-2 font-medium">Subuh</th>
+                <th class="px-2 py-2 font-medium">Syuruk</th>
+                <th class="px-2 py-2 font-medium">Zohor</th>
+                <th class="px-2 py-2 font-medium">Asar</th>
+                <th class="px-2 py-2 font-medium">Maghrib</th>
+                <th class="px-2 py-2 font-medium">Isyak</th>
+              </tr>
+            </thead>
+            <tbody>
+              {monthRows.map((r) => (
+                <tr
+                  data-today={r.ymd === today ? "" : undefined}
+                  data-friday={r.friday ? "" : undefined}
+                  aria-current={r.ymd === today ? "date" : undefined}
+                  class="border-b border-gray-950/5 data-friday:font-semibold data-today:bg-sky-500/5 dark:border-white/10 dark:data-today:bg-sky-400/10"
+                >
+                  <td class="px-2 py-1.5 whitespace-nowrap">
+                    {r.dayNum} <span class="text-gray-500">{r.weekday}</span>
+                  </td>
+                  <td class="px-2 py-1.5 whitespace-nowrap text-gray-500">
+                    {r.hijriShort}
+                  </td>
+                  <td class="px-2 py-1.5 text-gray-500">{hhmm(r.imsak)}</td>
+                  <td class="px-2 py-1.5">{hhmm(r.fajr)}</td>
+                  <td class="px-2 py-1.5 text-gray-500">{hhmm(r.syuruk)}</td>
+                  <td class="px-2 py-1.5">{hhmm(r.dhuhr)}</td>
+                  <td class="px-2 py-1.5">{hhmm(r.asr)}</td>
+                  <td class="px-2 py-1.5">{hhmm(r.maghrib)}</td>
+                  <td class="px-2 py-1.5">{hhmm(r.isha)}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {monthRows.map((r) => (
-                  <tr
-                    data-today={r.ymd === today ? "" : undefined}
-                    data-friday={r.friday ? "" : undefined}
-                    aria-current={r.ymd === today ? "date" : undefined}
-                    class="border-b border-gray-950/5 data-friday:font-semibold data-today:bg-sky-500/5 dark:border-white/10 dark:data-today:bg-sky-400/10"
-                  >
-                    <td class="px-2 py-1.5 whitespace-nowrap">
-                      {r.dayNum} <span class="text-gray-500">{r.weekday}</span>
-                    </td>
-                    <td class="px-2 py-1.5 whitespace-nowrap text-gray-500">{r.hijriShort}</td>
-                    <td class="px-2 py-1.5 text-gray-500">{hhmm(r.imsak)}</td>
-                    <td class="px-2 py-1.5">{hhmm(r.fajr)}</td>
-                    <td class="px-2 py-1.5 text-gray-500">{hhmm(r.syuruk)}</td>
-                    <td class="px-2 py-1.5">{hhmm(r.dhuhr)}</td>
-                    <td class="px-2 py-1.5">{hhmm(r.asr)}</td>
-                    <td class="px-2 py-1.5">{hhmm(r.maghrib)}</td>
-                    <td class="px-2 py-1.5">{hhmm(r.isha)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div class="line-y mt-4">
-            <p class="mx-2 text-xs/5 text-gray-500 dark:text-gray-400">
-              Hari Jumaat ditebalkan. Sumber: {times?.source}.
-            </p>
-          </div>
-        </section>
-      )
-    }
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div class="line-y mt-4">
+          <p class="mx-2 text-xs/5 text-gray-500 dark:text-gray-400">
+            Hari Jumaat ditebalkan. Sumber: {times?.source}.
+          </p>
+        </div>
+      </section>
+    )}
     <div class="line-y mt-6">
-      <Disclaimer class="mx-2" sources={[{ name: "JAKIM (e-solat)", href: "https://www.e-solat.gov.my" }, { name: "api.waktusolat.app (sandaran tidak rasmi)", href: "https://api.waktusolat.app" }]}>
-        <Fragment set:html={`Rujukan muktamad waktu solat ialah <strong>JAKIM dan jabatan agama Islam negeri</strong>. Ayat dan hadis hari ini diambil daripada Al Quran Cloud dan HadeethEnc.`} />
+      <Disclaimer
+        class="mx-2"
+        sources={[
+          { name: "JAKIM (e-solat)", href: "https://www.e-solat.gov.my" },
+          {
+            name: "api.waktusolat.app (sandaran tidak rasmi)",
+            href: "https://api.waktusolat.app",
+          },
+        ]}
+      >
+        <Fragment
+          set:html={`Rujukan muktamad waktu solat ialah <strong>JAKIM dan jabatan agama Islam negeri</strong>. Ayat dan hadis hari ini diambil daripada Al Quran Cloud dan HadeethEnc.`}
+        />
       </Disclaimer>
     </div>
 
@@ -343,11 +386,15 @@ const rows = day
       <div class="line-y mt-10">
         <div class="mx-2">
           <p class="eyebrow">Pasang di laman anda</p>
-          <h2 class="mt-1 text-2xl font-medium tracking-tight">Widget waktu solat</h2>
+          <h2 class="mt-1 text-2xl font-medium tracking-tight">
+            Widget waktu solat
+          </h2>
           <p class="mt-2 max-w-2xl text-sm/6 text-gray-600 dark:text-gray-400">
-            Salin kod ini ke laman masjid, surau atau syarikat anda. Waktu dikemas kini sendiri setiap hari
-            untuk zon {zone.code}. Tambah <code class="font-mono">&amp;tema=gelap</code> atau{" "}
-            <code class="font-mono">&amp;tema=terang</code> untuk tetapkan warna.
+            Salin kod ini ke laman masjid, surau atau syarikat anda. Waktu
+            dikemas kini sendiri setiap hari untuk zon {zone.code}. Tambah{" "}
+            <code class="font-mono">&amp;tema=gelap</code> atau{" "}
+            <code class="font-mono">&amp;tema=terang</code> untuk tetapkan
+            warna.
           </p>
         </div>
       </div>
@@ -361,7 +408,13 @@ const rows = day
               class="field resize-none font-mono text-xs/5"
             >{`<iframe src="https://hafizbahtiar.com/waktu-solat/embed?zone=${zone.code}" title="Waktu Solat ${zone.daerah}" width="100%" height="420" style="border:0;max-width:420px" loading="lazy"></iframe>`}</textarea>
             <div>
-              <button type="button" id="embed-copy" class="btn-pill btn-pill-ghost">Salin kod</button>
+              <button
+                type="button"
+                id="embed-copy"
+                class="btn-pill btn-pill-ghost"
+              >
+                Salin kod
+              </button>
             </div>
           </div>
           <iframe
@@ -408,7 +461,13 @@ const rows = day
   const initLocate = () => {
     const btn = document.getElementById("zone-locate");
     const status = document.getElementById("zone-locate-status");
-    if (!btn || !status || !("geolocation" in navigator) || btn.dataset.bound === "1") return;
+    if (
+      !btn ||
+      !status ||
+      !("geolocation" in navigator) ||
+      btn.dataset.bound === "1"
+    )
+      return;
     btn.dataset.bound = "1";
     btn.hidden = false;
     const say = (text: string) => (status.textContent = text);
@@ -422,11 +481,14 @@ const rows = day
               { signal: AbortSignal.timeout(8000) },
             );
             const zone = ((await res.json()) as { zone?: string }).zone;
-            if (!res.ok || !zone || !/^[A-Z]{3}\d{2}$/.test(zone)) throw new Error("no zone");
+            if (!res.ok || !zone || !/^[A-Z]{3}\d{2}$/.test(zone))
+              throw new Error("no zone");
             say("");
             navigate(`?zone=${zone}`);
           } catch {
-            say("Zon tak dapat dikesan dari lokasi ini (di luar Malaysia?). Pilih zon secara manual.");
+            say(
+              "Zon tak dapat dikesan dari lokasi ini (di luar Malaysia?). Pilih zon secara manual.",
+            );
           }
         },
         (err) => say(`${geoErrorText(err)}. Pilih zon secara manual.`),
@@ -435,11 +497,17 @@ const rows = day
   };
 
   // "Cetak jadual" (src/lib/print-table.ts).
-  const initPrint = () => bindPrintTable(document.getElementById("jadual-print"), document.getElementById("jadual"));
+  const initPrint = () =>
+    bindPrintTable(
+      document.getElementById("jadual-print"),
+      document.getElementById("jadual"),
+    );
 
   const initEmbedCopy = () => {
     const btn = document.getElementById("embed-copy");
-    const code = document.getElementById("embed-code") as HTMLTextAreaElement | null;
+    const code = document.getElementById(
+      "embed-code",
+    ) as HTMLTextAreaElement | null;
     if (!btn || !code || btn.dataset.bound === "1") return;
     btn.dataset.bound = "1";
     btn.addEventListener("click", async () => {

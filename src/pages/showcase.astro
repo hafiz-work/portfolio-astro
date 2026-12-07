@@ -187,78 +187,73 @@ const apps: {
       <p>
         Kebanyakan aplikasi di sini memaparkan data terbuka daripada agensi
         kerajaan Malaysia (JAKIM, Bank Negara Malaysia, Jabatan Alam Sekitar,
-        MET, data.gov.my) dan pihak ketiga. Ini <strong
-          >bukan laman rasmi</strong
-        >; maklumat dipaparkan seadanya tanpa jaminan, dan sumber rasmi sentiasa
-        mengatasinya.
+        MET, data.gov.my) dan pihak ketiga. Ini{" "}
+        <strong>bukan laman rasmi</strong>; maklumat dipaparkan seadanya tanpa
+        jaminan, dan sumber rasmi sentiasa mengatasinya.
       </p>
-      <p><a href="/penafian">Baca penafian penuh</a></p>
+      <p>
+        <a href="/penafian">Baca penafian penuh</a>
+      </p>
     </Alert>
   </div>
   <div class="h-4"></div>
 
-  <div
-    class="line-y mb-16 sm:mb-46 grid grid-cols-1 gap-2 p-2 sm:grid-cols-2 lg:grid-cols-3"
-  >
-    {
-      [...apps]
-        .sort(
-          (a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)),
-        )
-        .map((app) => (
-          <a
-            href={app.href}
+  <div class="line-y mb-16 sm:mb-46 grid grid-cols-1 gap-2 p-2 sm:grid-cols-2 lg:grid-cols-3">
+    {[...apps]
+      .sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)))
+      .map((app) => (
+        <a
+          href={app.href}
+          class:list={[
+            "frame group block",
+            app.featured &&
+              "bg-sky-500/5 ring-sky-500/20 sm:col-span-2 dark:bg-sky-400/5 dark:ring-sky-400/20 lg:col-span-3",
+          ]}
+          data-app-card
+          hidden={!!app.gate}
+          data-gate={app.gate}
+        >
+          <div
             class:list={[
-              "frame group block",
-              app.featured &&
-                "bg-sky-500/5 ring-sky-500/20 sm:col-span-2 dark:bg-sky-400/5 dark:ring-sky-400/20 lg:col-span-3",
+              "frame-inner h-full transition-colors group-hover:bg-gray-50 dark:group-hover:bg-white/5",
+              app.featured ? "p-6 sm:p-8" : "p-6",
             ]}
-            data-app-card
-            hidden={!!app.gate}
-            data-gate={app.gate}
           >
-            <div
+            {app.featured && (
+              <p class="mb-2 font-mono text-[11px]/5 font-medium tracking-widest text-sky-600 uppercase dark:text-sky-400">
+                Utama
+              </p>
+            )}
+            <h2
               class:list={[
-                "frame-inner h-full transition-colors group-hover:bg-gray-50 dark:group-hover:bg-white/5",
-                app.featured ? "p-6 sm:p-8" : "p-6",
+                "font-medium tracking-tight text-gray-950 dark:text-white",
+                app.featured ? "text-2xl sm:text-3xl" : "text-xl",
               ]}
             >
-              {app.featured && (
-                <p class="mb-2 font-mono text-[11px]/5 font-medium tracking-widest text-sky-600 uppercase dark:text-sky-400">
-                  Utama
-                </p>
-              )}
-              <h2
-                class:list={[
-                  "font-medium tracking-tight text-gray-950 dark:text-white",
-                  app.featured ? "text-2xl sm:text-3xl" : "text-xl",
-                ]}
+              {app.title}
+              <span
+                class="ml-1 inline-block text-sky-500 transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
               >
-                {app.title}
-                <span
-                  class="ml-1 inline-block text-sky-500 transition-transform group-hover:translate-x-0.5"
-                  aria-hidden="true"
-                >
-                  →
-                </span>
-              </h2>
-              <p
-                class:list={[
-                  "mt-2 text-gray-600 dark:text-gray-400",
-                  app.featured ? "max-w-3xl text-base/7" : "text-sm/6",
-                ]}
-              >
-                {app.description}
-              </p>
-              <div class="mt-4 flex flex-wrap gap-1.5">
-                {app.tags.map((tag) => (
-                  <span class="tag">{tag}</span>
-                ))}
-              </div>
+                →
+              </span>
+            </h2>
+            <p
+              class:list={[
+                "mt-2 text-gray-600 dark:text-gray-400",
+                app.featured ? "max-w-3xl text-base/7" : "text-sm/6",
+              ]}
+            >
+              {app.description}
+            </p>
+            <div class="mt-4 flex flex-wrap gap-1.5">
+              {app.tags.map((tag) => (
+                <span class="tag">{tag}</span>
+              ))}
             </div>
-          </a>
-        ))
-    }
+          </div>
+        </a>
+      ))}
   </div>
 </PublicLayout>
 

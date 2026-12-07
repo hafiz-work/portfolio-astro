@@ -1,6 +1,13 @@
 """Route lines for /pengangkutan-awam: GTFS static shapes (data.gov.my) -> static JSON in public/.
 
   public/data/pengangkutan-awam/<feed>/<route_id>.json  - [[ [lng, lat], ... ], ...] one line per shape
+  public/data/pengangkutan-awam/<feed>/<route_id>.stops.json - [[lng, lat, name, bearing, first,
+                                            last, every], ...] the route's stops; bearing = direction
+                                            of the route there (degrees from north), so the 3D
+                                            shelter faces the road; first/last = "HH:MM" of the
+                                            weekday's first and last bus there, every = [low, high]
+                                            minutes between buses (10th/90th percentile; null if
+                                            one bus)
   public/data/pengangkutan-awam/rel.json                    - Rapid KL rail network: lines (colour, shapes,
                                             scheduled headway) + stations
 
@@ -8,15 +15,18 @@ Static files (served from the CDN, no Worker) fetched by the /pengangkutan-awam 
 route or the rail view is picked. Shapes are simplified (Douglas-Peucker, ~3 m) and
 rounded to 5 decimals (~1 m). Re-run with routes.py when operators change routes:
 
-    python3 scripts/pengangkutan-awam/shapes.py
+    python3 scripts/pengangkutan-awam/shapes.py          # bus routes + rel.json
+    python3 scripts/pengangkutan-awam/shapes.py --bus    # bus routes only (rel.json untouched)
 """
 
 import csv
 import io
 import json
 import pathlib
+import math
 import re
 import shutil
+import sys
 import urllib.request
 import zipfile
 from collections import defaultdict
@@ -68,8 +78,10 @@ def shapes_of(z):
     by = defaultdict(list)
     for r in rows(z, "shapes.txt"):
         by[r["shape_id"]].append((int(r["shape_pt_sequence"]), float(r["shape_pt_lon"]), float(r["shape_pt_lat"])))
+    # Sort by the INTEGER sequence. shape_pt_sequence arrives as a string, and a plain sort of the
+    # tuples compares it as one: '10' before '9', which scrambles the line into a zig-zag.
     return {
-        sid: [[round(x, 5), round(y, 5)] for x, y in simplify([(x, y) for _, x, y in sorted(p)])]
+        sid: [[round(x, 5), round(y, 5)] for x, y in simplify([(x, y) for _, x, y in sorted(p, key=lambda t: t[0])])]
         for sid, p in by.items()
     }
 
@@ -83,8 +95,73 @@ def route_shapes(z):
     return {r: [shapes[s] for s in sorted(ids)] for r, ids in by_route.items()}
 
 
-# Bus (and any feed with shapes): one file per route.
-shutil.rmtree(OUT / "pengangkutan-awam", ignore_errors=True)
+def mins(t):
+    """GTFS "H:MM:SS" (may run past 24:00) -> minutes after midnight; None if blank or malformed."""
+    if not re.fullmatch(r"\d{1,2}:\d\d:\d\d", t or ""):
+        return None
+    h, m, _ = map(int, t.split(":"))
+    return h * 60 + m
+
+
+def route_stops(z, lines):
+    """Each route's stops (every trip's, once), with the bearing of the nearest route segment and
+    the timetable there: a Monday's service (calendar.txt; else the route's busiest service_id).
+    Trips listed in frequencies.txt are templates - run every headway_secs from start_time to
+    end_time, each stop at its offset from the trip's first stop."""
+    stops = {s["stop_id"]: s for s in rows(z, "stops.txt")}
+    trips = rows(z, "trips.txt")
+    route_of = {t["trip_id"]: t["route_id"] for t in trips}
+    monday = {c["service_id"] for c in rows(z, "calendar.txt") if c.get("monday") == "1"}
+    per_service = defaultdict(lambda: defaultdict(int))
+    for t in trips:
+        per_service[t["route_id"]][t.get("service_id", "")] += 1
+    main = {r: next((sv for sv in c if sv in monday), max(c, key=c.get)) for r, c in per_service.items()}
+    main_trip = {t["trip_id"] for t in trips if main.get(t["route_id"]) == t.get("service_id", "")}
+    freq = defaultdict(list)
+    for f in rows(z, "frequencies.txt"):
+        freq[f["trip_id"]].append((mins(f["start_time"]), mins(f["end_time"]), max(1, int(f["headway_secs"]) // 60)))
+    by_route = defaultdict(dict)
+    times = defaultdict(list)
+    trip_stops = defaultdict(list)
+    for st in rows(z, "stop_times.txt"):
+        r = route_of.get(st["trip_id"])
+        s = stops.get(st["stop_id"])
+        if r and s:
+            by_route[r][st["stop_id"]] = s
+            t = mins(st.get("departure_time") or st.get("arrival_time") or "")
+            if st["trip_id"] in main_trip and t is not None:
+                trip_stops[st["trip_id"]].append((int(st["stop_sequence"]), st["stop_id"], t))
+    for trip, ss in trip_stops.items():
+        ss.sort()
+        r = route_of[trip]
+        t0 = ss[0][2]
+        for _, stop_id, t in ss:
+            if trip in freq:
+                for start, end, every in freq[trip]:
+                    times[(r, stop_id)].extend(range(start + t - t0, end + t - t0 + 1, every))
+            else:
+                times[(r, stop_id)].append(t)
+    out = {}
+    for r, ss in by_route.items():
+        segs = [(a, b) for line in lines.get(r, []) for a, b in zip(line, line[1:])]
+        res = []
+        for s in ss.values():
+            x, y = float(s["stop_lon"]), float(s["stop_lat"])
+            bearing = 0
+            if segs:
+                a, b = min(segs, key=lambda ab: (ab[0][0] + ab[1][0] - 2 * x) ** 2 + (ab[0][1] + ab[1][1] - 2 * y) ** 2)
+                bearing = round(math.degrees(math.atan2((b[0] - a[0]) * math.cos(math.radians(y)), b[1] - a[1])) % 360)
+            ts = sorted(set(times.get((r, s["stop_id"]), [])))
+            gaps = sorted(b - a for a, b in zip(ts, ts[1:]))
+            hm = lambda m: f"{m // 60 % 24:02d}:{m % 60:02d}"  # noqa: E731 - GTFS times run past 24:00
+            res.append([round(x, 5), round(y, 5), s.get("stop_name", "").strip(), bearing,
+                        hm(ts[0]) if ts else None, hm(ts[-1]) if ts else None, [gaps[len(gaps) // 10], gaps[len(gaps) * 9 // 10]] if gaps else None])
+        out[r] = res
+    return out
+
+
+# Bus (and any feed with shapes): one file per route. Only each feed's own folder is cleared - the
+# rail files beside them (rel.json, rel3d.json from shapes3d.py) stay.
 for feed in FEEDS:
     try:
         z = load(feed["static"])
@@ -92,27 +169,23 @@ for feed in FEEDS:
         print(f"{feed['id']}: skipped ({e})")
         continue
     lines = route_shapes(z)
+    stops = route_stops(z, lines)
     d = OUT / "pengangkutan-awam" / feed["id"]
+    shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True, exist_ok=True)
     for route_id, shapes in lines.items():
         (d / f"{route_id}.json").write_text(json.dumps(shapes, separators=(",", ":")))
-    print(f"{feed['id']}: {len(lines)} routes with shapes")
+    for route_id, ss in stops.items():
+        (d / f"{route_id}.stops.json").write_text(json.dumps(ss, separators=(",", ":"), ensure_ascii=False))
+    print(f"{feed['id']}: {len(lines)} routes with shapes, {len(stops)} with stops")
+
+if "--bus" in sys.argv:
+    sys.exit(0)
 
 # Prasarana's stops.txt quirks: Kajang Line stops say route "MRT" (routes.txt: "KGL"),
 # sponsor names ride along on some stations and one interchange is spelt two ways -
-# so interchanges match by name, names are cleaned here.
-STOP_ROUTE = {"MRT": "KGL"}
-SPONSOR = (" - UOB", " - REDONE", " - CBP COOPBANK PERTAMA")
-SPELLING = {"USJ7": "USJ 7"}
-ACRONYMS = {"KL", "KLCC", "PWTC", "USJ", "UOB", "TRX", "IOI", "MRT", "LRT", "BRT", "KTM", "SA", "UITM", "PJ", "LRT3", "KPJ", "UPM"}
-
-
-def station_name(raw):
-    n = raw.strip().upper()
-    for s in SPONSOR:
-        n = n.removesuffix(s)
-    n = SPELLING.get(n, n)
-    return re.sub(r"[A-Z0-9']+", lambda m: m[0] if m[0] in ACRONYMS else m[0].title(), " ".join(n.split()))
+# so interchanges match by name, names are cleaned in station_names.py (shared with shapes3d.py).
+from station_names import STOP_ROUTE, station_name  # noqa: E402
 
 
 # Rapid KL rail: no live positions on data.gov.my, so the network itself.

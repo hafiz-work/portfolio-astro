@@ -49,7 +49,9 @@ const STATES = [
         <h3 class="admin-card-title">Race page</h3>
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div class="min-w-0 flex-1 space-y-2">
-            <label class="admin-label" for="race-url">Link</label>
+            <label class="admin-label" for="race-url">
+              Link
+            </label>
             <input
               id="race-url"
               name="url"
@@ -69,17 +71,15 @@ const STATES = [
             AI draft
           </button>
         </div>
-        <label
-          class="mt-3 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"
-        >
+        <label class="mt-3 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
           <input
             id="race-search"
             type="checkbox"
             checked
             class="h-4 w-4 rounded-lg border-gray-950/10 dark:border-white/10 bg-white dark:bg-white/3 text-sky-600 focus:ring-sky-500/20"
           />
-          Also search the web for this race (Parallel) - the organiser's own page
-          often has the fees and flag-off times
+          Also search the web for this race (Parallel) - the organiser's own
+          page often has the fees and flag-off times
         </label>
         <p class="admin-help mt-2">
           The AI reads the whole page and fills only what it can quote from it -
@@ -115,8 +115,7 @@ const STATES = [
           <ul
             id="draft-notes"
             class="list-disc space-y-1 pl-5 text-sm text-amber-700 wrap-anywhere dark:text-amber-300"
-          >
-          </ul>
+          ></ul>
           <div class="flex justify-end">
             <button
               type="button"
@@ -134,7 +133,9 @@ const STATES = [
         <h3 class="admin-card-title">Race</h3>
         <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div class="space-y-2 md:col-span-2">
-            <label class="admin-label" for="race-name">Name</label>
+            <label class="admin-label" for="race-name">
+              Name
+            </label>
             <input
               id="race-name"
               name="name"
@@ -146,7 +147,9 @@ const STATES = [
           <DateInput label="Race day" name="raceDate" required />
           <DateInput label="Last day (multi-day race)" name="endDate" />
           <div class="space-y-2">
-            <label class="admin-label" for="race-start">First flag-off</label>
+            <label class="admin-label" for="race-start">
+              First flag-off
+            </label>
             <input
               id="race-start"
               name="startTime"
@@ -156,7 +159,9 @@ const STATES = [
             />
           </div>
           <div class="space-y-2">
-            <label class="admin-label" for="race-organiser">Organiser</label>
+            <label class="admin-label" for="race-organiser">
+              Organiser
+            </label>
             <input
               id="race-organiser"
               name="organiser"
@@ -165,7 +170,9 @@ const STATES = [
             />
           </div>
           <div class="space-y-2">
-            <label class="admin-label" for="race-venue">Venue</label>
+            <label class="admin-label" for="race-venue">
+              Venue
+            </label>
             <input
               id="race-venue"
               name="venue"
@@ -236,8 +243,8 @@ const STATES = [
             class="admin-input"
           />
         </div>
-        <label class="space-y-2"
-          ><span class="admin-label">Distance (km)</span>
+        <label class="space-y-2">
+          <span class="admin-label">Distance (km)</span>
           <input
             data-k="distanceKm"
             type="number"
@@ -245,12 +252,12 @@ const STATES = [
             max="500"
             step="0.001"
             class="admin-input"
-          /></label
-        >
-        <label class="space-y-2"
-          ><span class="admin-label">Flag-off</span>
-          <input data-k="startTime" type="time" class="admin-input" /></label
-        >
+          />
+        </label>
+        <label class="space-y-2">
+          <span class="admin-label">Flag-off</span>
+          <input data-k="startTime" type="time" class="admin-input" />
+        </label>
       </div>
       <div class="space-y-2">
         <p class="admin-label">Fees</p>
@@ -259,13 +266,17 @@ const STATES = [
           <button
             type="button"
             data-fee-add
-            class="admin-btn admin-btn-secondary">Add fee</button
+            class="admin-btn admin-btn-secondary"
           >
+            Add fee
+          </button>
           <button
             type="button"
             data-cat-remove
-            class="admin-btn admin-btn-danger">Remove category</button
+            class="admin-btn admin-btn-danger"
           >
+            Remove category
+          </button>
         </div>
       </div>
     </li>
@@ -297,8 +308,10 @@ const STATES = [
         type="button"
         data-fee-remove
         class="admin-btn admin-btn-secondary"
-        aria-label="Remove fee">×</button
+        aria-label="Remove fee"
       >
+        ×
+      </button>
     </li>
   </template>
 </PrivateLayout>

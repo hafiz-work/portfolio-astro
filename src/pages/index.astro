@@ -258,42 +258,34 @@ const homeSchema = {
 			description="The tools I ship production software with, grouped by where they live in the system."
 		/>
 		<div class="line-y mt-6" data-reveal>
-			<div
-				class="container-main flex flex-wrap items-center gap-x-5 gap-y-2"
-			>
-				{
-					legend.map((item) => (
-						<span class="inline-flex items-center gap-2 font-mono text-xs/6 text-gray-500 dark:text-gray-400">
-							<span
-								class={`h-1.5 w-1.5 rounded-full ${item.dot}`}
-							/>
-							{item.label}
-						</span>
-					))
-				}
+			<div class="container-main flex flex-wrap items-center gap-x-5 gap-y-2">
+				{legend.map((item) => (
+					<span class="inline-flex items-center gap-2 font-mono text-xs/6 text-gray-500 dark:text-gray-400">
+						<span class={`h-1.5 w-1.5 rounded-full ${item.dot}`} />
+						{item.label}
+					</span>
+				))}
 			</div>
 		</div>
 		<div class="h-10"></div>
 		<div class="line-t" data-reveal>
 			<div class="row-grid">
-				{
-					skills.map((skillGroup) => (
-						<div class="px-4 py-6 sm:px-6 sm:py-8">
-							<h3 class="text-sm/6 font-semibold text-gray-950 dark:text-white">
-								{skillGroup.category}
-							</h3>
-							<div class="mt-4 flex flex-wrap gap-1.5">
-								{skillGroup.items.map((item) => (
-									<span
-										class={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs/5 font-medium ring-1 ring-inset ${levelStyle[item.level]}`}
-									>
-										{item.name}
-									</span>
-								))}
-							</div>
+				{skills.map((skillGroup) => (
+					<div class="px-4 py-6 sm:px-6 sm:py-8">
+						<h3 class="text-sm/6 font-semibold text-gray-950 dark:text-white">
+							{skillGroup.category}
+						</h3>
+						<div class="mt-4 flex flex-wrap gap-1.5">
+							{skillGroup.items.map((item) => (
+								<span
+									class={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs/5 font-medium ring-1 ring-inset ${levelStyle[item.level]}`}
+								>
+									{item.name}
+								</span>
+							))}
 						</div>
-					))
-				}
+					</div>
+				))}
 			</div>
 		</div>
 	</section>
