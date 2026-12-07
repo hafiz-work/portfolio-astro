@@ -43,6 +43,7 @@ const PAGES = new Set([
   "/kiraan-detik",
   "/cuti-umum",
   "/takwim-sekolah",
+  "/taska",
   "/salasilah-rasulullah",
 ]);
 
