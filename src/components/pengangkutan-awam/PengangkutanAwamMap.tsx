@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { Accessibility, ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/Select";
 import type { BusPosition } from "@/lib/pengangkutan-awam";
@@ -886,9 +886,14 @@ function StationDetail({
   return (
     <div className="p-4 pt-3 sm:pt-4">
       <h2 className="pr-8 text-xl font-semibold tracking-tight">{station.name}</h2>
-      <p className="text-sm text-gray-500 dark:text-gray-400">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500 dark:text-gray-400">
         Stesen {here.length > 1 ? `pertukaran · ${here.length} laluan` : "rel"}
-        {station.oku ? " · Mesra OKU" : ""}
+        {station.oku && (
+          <span className="inline-flex items-center gap-1 rounded-full bg-sky-600/15 px-2 py-0.5 text-xs font-medium text-sky-700 dark:text-sky-300">
+            <Accessibility className="size-3.5" aria-hidden="true" />
+            Mesra OKU
+          </span>
+        )}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <a

@@ -366,6 +366,8 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       camera.projectionMatrixInverse.copy(F).invert();
 
       buses.visible = zoom >= BUS_ZOOM;
+      person.visible = !!meAt && zoom >= BUS_ZOOM;
+      me.style.visibility = person.visible ? 'hidden' : '';
       const close = zoom >= CAR_ZOOM;
       cars.setVisible(close);
       trainPoints.visible = !close;
@@ -675,6 +677,39 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
   for (const c of ['absolute inline-flex size-full animate-ping rounded-full bg-sky-400 opacity-60 motion-reduce:animate-none', 'relative inline-flex size-4 rounded-full border-2 border-white bg-sky-500 shadow'])
     me.appendChild(Object.assign(document.createElement('span'), { className: c }));
   const meMarker = new MapLibreGL.Marker({ element: me });
+  let meAt: [number, number] | null = null;
+  // Close in, the dot becomes a person standing on the spot: legs, body, arms, head, in the sky
+  // accent, on a ring that marks the spot. 5x life size (about 8.5 m): at true size a person is a
+  // few pixels even at street zoom.
+  const person = new THREE.Group();
+  {
+    const skin = new THREE.MeshLambertMaterial({ color: 0xf1c27d });
+    const shirt = new THREE.MeshLambertMaterial({ color: 0x0284c7 });
+    const trousers = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
+    const part = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, 0);
+      person.add(m);
+    };
+    const leg = new THREE.CylinderGeometry(0.09, 0.08, 0.85, 10);
+    part(leg, trousers, -0.11, 0.425);
+    part(leg, trousers, 0.11, 0.425);
+    part(new THREE.CylinderGeometry(0.2, 0.22, 0.65, 14), shirt, 0, 1.17);
+    const arm = new THREE.CylinderGeometry(0.06, 0.055, 0.6, 8);
+    part(arm, shirt, -0.28, 1.15);
+    part(arm, shirt, 0.28, 1.15);
+    part(new THREE.SphereGeometry(0.13, 16, 12), skin, 0, 1.64);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.75, 1.05, 40),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.02;
+    person.add(ring);
+    person.scale.setScalar(5);
+    person.visible = false;
+    scene.add(person);
+  }
 
   // The journey planner's legs: plain MapLibre lines above everything, cased so they read on both themes.
   function drawRoute() {
@@ -1009,6 +1044,9 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
     },
     showMe(lng, lat) {
       meMarker.setLngLat([lng, lat]).addTo(map);
+      meAt = [lng, lat];
+      const [x, z] = local(lng, lat);
+      person.position.set(x, 0, z);
       mode = 'none';
       followId = null;
       map.flyTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 15), duration: 1200, essential: true });
