@@ -5,14 +5,16 @@ import { Select } from "@/components/ui/Select";
 import type { BusPosition } from "@/lib/pengangkutan-awam";
 import { distanceKm, geoErrorText, locateOnce } from "@/lib/geo";
 import { setParam } from "@/lib/url";
-import { planRoute, seq, sliceShape, stationNames, type Journey, type RailStation } from "./rail-route";
+import { planRoute, seq, sliceShape, stationNames, trainTimesOn, type Journey, type RailService, type RailStation } from "./rail-route";
 import { snap, type Path, type Snap } from "./bus-path";
 // The map (2D and 3D are one MapLibre map; the switch animates the tilt) pulls in three.js and
 // MapLibre: lazy() keeps them out of this chunk, so the page shell paints first.
 const Rail3D = lazy(() => import("./Rail3D"));
 import { headTo } from "./rail3d/network";
+import { nowLocal } from "./rail3d/trains";
 import type { RouteLine, Vehicle, View } from "./rail3d/engine";
 import type { BusStop } from "./rail3d/geo";
+import { SHEET_CARD } from "./map-sheet";
 
 /**
  * /pengangkutan-awam: live vehicles of one operator on the shared map (Rail3D: buses glide to each
@@ -32,7 +34,7 @@ type Feed = { id: string; label: string; region: string };
 type Payload = { vehicles: BusPosition[]; source: string | null; stale: boolean; error?: string };
 type RailLine = { id: string; short: string; name: string; ends: string; color: string; headway: [number, number] | null; shapes: [number, number][][] };
 type Station = RailStation;
-type Rail = { lines: RailLine[]; stations: Station[] };
+type Rail = { lines: RailLine[]; stations: Station[]; services?: RailService[] };
 
 const RAIL = "rel";
 const POLL_MS = 30_000;
@@ -46,6 +48,11 @@ const CARD =
 const FEED_KEY = "pengangkutan-awam:feed";
 const PILL =
   "rounded-full border border-gray-950/10 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-60 dark:border-white/10 dark:text-gray-200 dark:hover:bg-gray-800";
+
+// Kept for the page's life, so switching operator back and forth shows something at once: the last
+// live positions per feed (refreshed straight after) and the rail network (static).
+const lastPositions = new Map<string, Payload>();
+let railCache: Promise<Rail> | null = null;
 
 const param = (key: string) => new URLSearchParams(location.search).get(key);
 
@@ -71,23 +78,32 @@ const MapSkeleton = () => (
 
 /**
  * The map box: the map fills it and everything else floats on it. A toolbar along the top (`bar`);
- * its height goes into --map-bar, which the cards and Rail3D's tools use
- * to sit under it. Cards (`cards`) stack top-left under the bar from sm, along the bottom on phones;
- * `legend` sits bottom-left from sm.
+ * its height goes into --map-bar, which the cards and Rail3D's tools use to sit under it.
+ * `cards` (SHEET_CARD items, plus whatever Rail3D portals into `cardsHost`): a column top-left from
+ * md, a bottom sheet below md (where the site's tab bar is) - peek by default, half open when
+ * `sheetKey` becomes something (a pick), back to peek when it goes; the handle taps between peek and
+ * half; dragging the handle moves the sheet with the finger and snaps to peek / half / full. Rail3D reads `data-map-bar` / `data-map-sheet`
+ * to keep the camera centred on the part of the map they leave visible.
+ * `legend` sits bottom-left from md, at the top of the sheet below md.
  */
 function MapFrame({
-  boxRef,
   className,
+  full,
   bar,
   cards,
   legend,
+  sheetKey,
+  cardsHost,
   children,
 }: {
-  boxRef?: React.Ref<HTMLDivElement>;
   className?: string;
+  /** Full screen covers the tab bar: the sheet can go down to the edge. */
+  full?: boolean;
   bar: React.ReactNode;
   cards?: React.ReactNode;
   legend?: React.ReactNode;
+  sheetKey?: string | null;
+  cardsHost?: (el: HTMLDivElement | null) => void;
   children: React.ReactNode;
 }) {
   const barEl = useRef<HTMLDivElement>(null);
@@ -99,18 +115,107 @@ function MapFrame({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  const [size, setSize] = useState<0 | 1 | 2>(0); // peek, half, full
+  useEffect(() => setSize(sheetKey ? 1 : 0), [sheetKey]);
+  // Dragging the handle: the sheet follows the finger (height set straight on the element, no React
+  // render per move), then snaps to the nearest size - or one step on, for a flick.
+  const sheetEl = useRef<HTMLDivElement>(null);
+  const bodyEl = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ y: number; h: number; t: number; moved: boolean } | null>(null);
+  const dragged = useRef(false);
+  const heights = () => [112, innerHeight * 0.38, innerHeight * 0.7]; // max-h-28, 38dvh, 70dvh
+  const onDragMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    const body = bodyEl.current;
+    if (!d || !body) return;
+    const dy = e.clientY - d.y;
+    if (!d.moved && Math.abs(dy) < 6) return;
+    if (!d.moved) {
+      d.moved = true;
+      sheetEl.current?.setAttribute("data-dragging", ""); // Rail3D holds the camera still meanwhile
+      body.style.transition = "none";
+      body.style.overflow = "hidden";
+    }
+    body.style.maxHeight = `${Math.min(Math.max(d.h - dy, 48), innerHeight * 0.85)}px`;
+  };
+  const onDragEnd = (e: React.PointerEvent) => {
+    const d = drag.current;
+    const body = bodyEl.current;
+    drag.current = null;
+    if (!d?.moved || !body) return;
+    const dy = e.clientY - d.y;
+    const h = d.h - dy;
+    const fast = Math.abs(dy) / Math.max(1, performance.now() - d.t) > 0.6; // px per ms
+    const hs = heights();
+    // A flick: the next stop past where the finger let go, in its direction. Slow: the nearest stop.
+    const above = hs.findIndex((x) => x > h + 1); // -1: already past full
+    const below = hs.findLastIndex((x) => x < h - 1); // -1: already under peek
+    const nearest = hs.reduce((best, x, i) => (Math.abs(x - h) < Math.abs(hs[best] - h) ? i : best), 0);
+    const to = !fast ? nearest : dy < 0 ? (above < 0 ? 2 : above) : Math.max(0, below);
+    body.style.transition = body.style.overflow = body.style.maxHeight = ""; // animates to the class size
+    sheetEl.current?.removeAttribute("data-dragging");
+    setSize(to as 0 | 1 | 2);
+  };
   return (
-    <div ref={boxRef} className={cn(MAP_BOX, className)} style={{ "--map-bar": `${barH}px` } as React.CSSProperties}>
+    <div className={cn(MAP_BOX, className)} style={{ "--map-bar": `${barH}px` } as React.CSSProperties}>
       {children}
-      <div ref={barEl} className={"pointer-events-none absolute inset-x-3 top-3 z-30 flex flex-wrap items-start gap-2 *:pointer-events-auto"}>
+      <div ref={barEl} data-map-bar className={"pointer-events-none absolute inset-x-3 top-3 z-30 flex flex-wrap items-start gap-2 *:pointer-events-auto"}>
         {bar}
       </div>
-      {cards && (
-        <div className="pointer-events-none absolute inset-x-2 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 flex max-h-[45%] flex-col justify-end gap-2 overflow-y-auto *:pointer-events-auto sm:inset-x-auto sm:top-[calc(var(--map-bar)+0.75rem)] sm:bottom-auto sm:left-3 sm:max-h-[calc(100%-var(--map-bar)-7rem)] sm:w-80 sm:justify-start">
+      <div
+        ref={sheetEl}
+        data-map-sheet
+        className={cn(
+          "absolute z-20 hidden flex-col has-[.map-card]:flex",
+          // Below md: one sheet; the cards inside are flat sections of it.
+          CARD,
+          "text-sm max-md:overflow-hidden",
+          full
+            ? "max-md:inset-x-0 max-md:bottom-0 max-md:rounded-b-none max-md:pb-[env(safe-area-inset-bottom)]"
+            : "max-md:inset-x-2 max-md:bottom-[calc(5.5rem+env(safe-area-inset-bottom))]",
+          // md up: no sheet, a column of floating cards.
+          "md:pointer-events-none md:top-[calc(var(--map-bar)+0.75rem)] md:left-3 md:w-80 md:max-h-[calc(100%-var(--map-bar)-4.5rem)] md:bg-transparent md:text-gray-950 md:shadow-none md:ring-0 md:backdrop-blur-none dark:md:bg-transparent dark:md:text-white",
+        )}
+      >
+        <button
+          type="button"
+          aria-label={size ? "Kecilkan panel" : "Besarkan panel"}
+          aria-expanded={size > 0}
+          // A tap or a key toggles; a drag ends in onDragEnd, and its click is swallowed there.
+          onClick={(e) => {
+            if (e.detail && dragged.current) return void (dragged.current = false);
+            setSize(size ? 0 : 1);
+          }}
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            dragged.current = false;
+            drag.current = { y: e.clientY, h: bodyEl.current?.offsetHeight ?? 0, t: performance.now(), moved: false };
+          }}
+          onPointerMove={onDragMove}
+          onPointerUp={(e) => {
+            dragged.current = !!drag.current?.moved;
+            onDragEnd(e);
+          }}
+          onPointerCancel={onDragEnd}
+          className="grid h-7 w-full shrink-0 cursor-grab touch-none place-items-center active:cursor-grabbing md:hidden"
+        >
+          <span className="h-1 w-10 rounded-full bg-gray-300 dark:bg-gray-600" aria-hidden="true" />
+        </button>
+        <div
+          ref={bodyEl}
+          className={cn(
+            "flex min-h-0 flex-col overflow-y-auto overscroll-contain max-md:transition-[max-height] max-md:duration-200 max-md:ease-out",
+            "max-md:divide-y max-md:divide-gray-950/10 max-md:dark:divide-white/10 max-md:*:shrink-0",
+            ["max-md:max-h-28 max-md:overflow-hidden", "max-md:max-h-[38dvh]", "max-md:max-h-[70dvh]"][size],
+            "md:gap-2 md:*:pointer-events-auto",
+          )}
+        >
+          {legend && <div className={cn(SHEET_CARD, "order-0 px-4 pb-2 text-xs/5 md:hidden")}>{legend}</div>}
           {cards}
+          <div ref={cardsHost} className="contents" />
         </div>
-      )}
-      {legend && <div className={cn(CARD, "absolute bottom-3 left-3 z-10 hidden max-w-[calc(100%-16rem)] px-3 py-2 text-xs/5 sm:block")}>{legend}</div>}
+      </div>
+      {legend && <div className={cn(CARD, "absolute bottom-3 left-3 z-10 hidden max-w-[calc(100%-16rem)] px-3 py-2 text-xs/5 md:block")}>{legend}</div>}
     </div>
   );
 }
@@ -121,6 +226,10 @@ function useView() {
   useEffect(() => setParam("pandangan", view === "3d" ? "3d" : null), [view]);
   return [view, setView] as const;
 }
+
+type Fullscreen = ReturnType<typeof useFullscreen>;
+/** The map box inside the full-screen wrapper: fills it while full. */
+const frameClass = (fs: Fullscreen) => (fs.full ? "h-full min-h-0" : undefined);
 
 /**
  * Full screen = the map box fixed over the page (works on iPhone, which has no element fullscreen),
@@ -146,13 +255,13 @@ function useFullscreen() {
       document.removeEventListener("fullscreenchange", onChange);
     };
   }, [full]);
-  const className = cn(full && "fixed inset-0 z-60 mt-0 h-dvh min-h-0 bg-gray-100 dark:bg-gray-950");
+  const className = cn(full && "fixed inset-0 z-60 h-dvh bg-gray-100 dark:bg-gray-950");
   return { box, full, setFullscreen, className };
 }
 
 /** Right end of the bar: the map's camera buttons (drawn here by Rail3D, into `slot`), then 2D/3D. */
 const ViewControls = ({ view, onChange, slot }: { view: View; onChange: (v: View) => void; slot: (el: HTMLDivElement | null) => void }) => (
-  <div className="flex flex-wrap items-start gap-2 sm:ml-auto">
+  <div className="flex flex-wrap items-start gap-2 max-sm:basis-full max-sm:justify-between sm:ml-auto">
     <div ref={slot} className="contents" />
     <ViewSwitch view={view} onChange={onChange} />
   </div>
@@ -184,6 +293,9 @@ const ago = (at: number, now: number) => {
 
 export default function PengangkutanAwamMap({ feeds }: { feeds: Feed[] }) {
   const [feed, setFeed] = useState<string | null>(null);
+  // Owned here, around both views: an operator switch swaps the view, and a full-screen element
+  // that leaves the DOM drops the browser out of full screen.
+  const fs = useFullscreen();
   useEffect(() => {
     let saved: string | null = null;
     try {
@@ -216,13 +328,17 @@ export default function PengangkutanAwamMap({ feeds }: { feeds: Feed[] }) {
       value={feed}
       onChange={(v) => pickFeed(String(v))}
       options={feeds.map((f) => ({ value: f.id, label: `${f.label} (${f.region})` }))}
-      className="min-w-0 flex-1 shadow-lg sm:w-72 sm:flex-none"
+      className="min-w-0 flex-1 shadow-lg max-sm:basis-full sm:w-72 sm:flex-none"
     />
   );
-  return feed === RAIL ? <RailView feedSelect={feedSelect} /> : <BusView key={feed} feed={feed} feeds={feeds} feedSelect={feedSelect} />;
+  return (
+    <div ref={fs.box} className={fs.className}>
+      {feed === RAIL ? <RailView fs={fs} feedSelect={feedSelect} /> : <BusView key={feed} fs={fs} feed={feed} feeds={feeds} feedSelect={feedSelect} />}
+    </div>
+  );
 }
 
-function BusView({ feed, feeds, feedSelect }: { feed: string; feeds: Feed[]; feedSelect: React.ReactNode }) {
+function BusView({ fs, feed, feeds, feedSelect }: { fs: Fullscreen; feed: string; feeds: Feed[]; feedSelect: React.ReactNode }) {
   const [route, setRoute] = useState("");
   const [picked, setPicked] = useState<string | null>(null);
   const [near, setNear] = useState<{ busy?: boolean; text: string }>({ text: "" });
@@ -231,16 +347,16 @@ function BusView({ feed, feeds, feedSelect }: { feed: string; feeds: Feed[]; fee
     setRoute(r);
     setParam("laluan", r || null);
   };
-  const [data, setData] = useState<Payload | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<Payload | null>(() => lastPositions.get(feed) ?? null);
+  const [loading, setLoading] = useState(() => !lastPositions.has(feed));
   const [now, setNow] = useState(Date.now());
   // Route lines by route_id, loaded for the picked route and the picked bus; buses snap onto them.
   const [paths, setPaths] = useState<Record<string, Path[]>>({});
   const [stops, setStops] = useState<{ list: BusStop[]; route: string[] } | null>(null);
   const [selStop, setSelStop] = useState<number | null>(null);
   const [view, setView] = useView();
-  const fs = useFullscreen();
   const [camHost, setCamHost] = useState<HTMLDivElement | null>(null);
+  const [cardsHost, setCardsHost] = useState<HTMLDivElement | null>(null);
   const [paused, setPaused] = useState(false);
 
   useEffect(() => {
@@ -253,6 +369,7 @@ function BusView({ feed, feeds, feedSelect }: { feed: string; feeds: Feed[]; fee
       try {
         const res = await fetch(`/pengangkutan-awam/${feed}.json`, { signal: ctrl.signal });
         const json = (await res.json()) as Payload;
+        if (res.ok) lastPositions.set(feed, json);
         if (!stop) setData(json);
       } catch {
         if (!stop) setData((d) => d ?? { vehicles: [], source: null, stale: false, error: "Sumber tidak dapat dicapai." });
@@ -412,8 +529,10 @@ function BusView({ feed, feeds, feedSelect }: { feed: string; feeds: Feed[]; fee
 
   return (
     <MapFrame
-      boxRef={fs.box}
-      className={fs.className}
+      className={frameClass(fs)}
+      full={fs.full}
+      sheetKey={picked ?? (stops && selStop != null ? `stop-${selStop}` : null)}
+      cardsHost={setCardsHost}
       bar={
         <>
           {feedSelect}
@@ -423,7 +542,7 @@ function BusView({ feed, feeds, feedSelect }: { feed: string; feeds: Feed[]; fee
             onChange={(v) => pickRoute(String(v))}
             options={[{ value: "", label: `Semua laluan (${routes.length})` }, ...routes]}
             searchable
-            className="min-w-0 flex-1 shadow-lg sm:w-72 sm:flex-none"
+            className="min-w-0 flex-1 shadow-lg max-sm:basis-36 sm:w-72 sm:flex-none"
           />
           <button type="button" onClick={nearest} disabled={loading || near.busy || !shown.length} className={cn(CARD, "px-3 py-2 text-sm font-medium disabled:opacity-60")}>
             Bas terdekat
@@ -435,7 +554,7 @@ function BusView({ feed, feeds, feedSelect }: { feed: string; feeds: Feed[]; fee
         sel || (stops && selStop != null && stops.list[selStop]) ? (
           <>
             {stops && selStop != null && stops.list[selStop] && (
-              <div className={cn(CARD, "relative shrink-0")}>
+              <div className={cn(CARD, SHEET_CARD, "relative order-3")}>
                 <button
                   type="button"
                   onClick={() => setSelStop(null)}
@@ -455,7 +574,7 @@ function BusView({ feed, feeds, feedSelect }: { feed: string; feeds: Feed[]; fee
               </div>
             )}
             {sel && (
-              <div className={cn(CARD, "relative shrink-0 p-4 pr-10")}>
+              <div className={cn(CARD, SHEET_CARD, "relative order-1 p-4 pr-10")}>
                 <button
                   type="button"
                   onClick={() => setPicked(null)}
@@ -478,7 +597,7 @@ function BusView({ feed, feeds, feedSelect }: { feed: string; feeds: Feed[]; fee
         ) : (
           !loading &&
           !shown.length && (
-            <p className={cn(CARD, "shrink-0 p-4 text-sm/6 text-gray-600 dark:text-gray-300")}>
+            <p className={cn(CARD, SHEET_CARD, "order-1 p-4 text-sm/6 text-gray-600 dark:text-gray-300")}>
               {data?.error ?? `Tiada kedudukan sah daripada ${current.label} sekarang - mungkin di luar waktu operasi, atau sumber tidak menghantar kedudukan.`}
             </p>
           )
@@ -507,13 +626,14 @@ function BusView({ feed, feeds, feedSelect }: { feed: string; feeds: Feed[]; fee
           fullscreen={fs.full}
           onFullscreen={fs.setFullscreen}
           cameraHost={camHost}
+          cardsHost={cardsHost}
         />
       </Suspense>
     </MapFrame>
   );
 }
 
-function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
+function RailView({ fs, feedSelect }: { fs: Fullscreen; feedSelect: React.ReactNode }) {
   const [rail, setRail] = useState<Rail | null>(null);
   const [error, setError] = useState(false);
   const [line, setLine] = useState("");
@@ -523,15 +643,16 @@ function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
   const [planOpen, setPlanOpen] = useState(false);
   const [view, setView] = useView();
   const [trainInfo, setTrainInfo] = useState("");
-  const fs = useFullscreen();
   const [camHost, setCamHost] = useState<HTMLDivElement | null>(null);
+  const [cardsHost, setCardsHost] = useState<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setSelected(param("stesen"));
-    fetch("/data/pengangkutan-awam/rel.json")
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then(setRail)
-      .catch(() => setError(true));
+    railCache ??= fetch("/data/pengangkutan-awam/rel.json").then((r) => (r.ok ? r.json() : Promise.reject()));
+    railCache.then(setRail).catch(() => {
+      railCache = null; // a failed load is retried next time
+      setError(true);
+    });
   }, []);
 
   useEffect(() => setTrainInfo(""), [view]);
@@ -596,8 +717,10 @@ function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
 
   return (
     <MapFrame
-      boxRef={fs.box}
-      className={fs.className}
+      className={frameClass(fs)}
+      full={fs.full}
+      sheetKey={selected ?? (trainInfo || (planOpen ? "plan" : null))}
+      cardsHost={setCardsHost}
       bar={
         <>
           {feedSelect}
@@ -611,7 +734,7 @@ function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
             }}
             options={names.map((n) => ({ value: n, label: n }))}
             searchable
-            className="min-w-0 flex-1 shadow-lg sm:w-56 sm:flex-none"
+            className="min-w-0 flex-1 shadow-lg max-sm:basis-36 sm:w-56 sm:flex-none"
           />
           <Select
             ariaLabel="Laluan"
@@ -621,7 +744,7 @@ function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
               { value: "", label: `Semua laluan (${rail?.lines.length ?? 0})` },
               ...(rail?.lines ?? []).map((l) => ({ value: l.id, label: `${l.name} - ${l.ends}` })),
             ]}
-            className="min-w-0 flex-1 shadow-lg sm:w-60 sm:flex-none"
+            className="min-w-0 flex-1 shadow-lg max-sm:basis-36 sm:w-60 sm:flex-none"
           />
           <ViewControls view={view} onChange={setView} slot={setCamHost} />
         </>
@@ -629,7 +752,7 @@ function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
       cards={
         rail && (
           <>
-            <section aria-labelledby="rancang-perjalanan" className={cn(CARD, "shrink-0 p-3")}>
+            <section aria-labelledby="rancang-perjalanan" className={cn(CARD, SHEET_CARD, "order-3 p-3")}>
               <button
                 type="button"
                 id="rancang-perjalanan"
@@ -673,8 +796,13 @@ function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
                 </div>
               )}
             </section>
+            {trainInfo && !selected && (
+              <p className={cn(CARD, SHEET_CARD, "order-1 px-4 py-3 font-mono text-xs text-gray-700 dark:text-gray-300")} aria-live="polite">
+                {trainInfo}
+              </p>
+            )}
             {selected && (
-              <div className={cn(CARD, "relative shrink-0")}>
+              <div className={cn(CARD, SHEET_CARD, "relative order-1")}>
                 <button
                   type="button"
                   onClick={() => onSelect(null)}
@@ -703,6 +831,7 @@ function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
             fullscreen={fs.full}
             onFullscreen={fs.setFullscreen}
             cameraHost={camHost}
+            cardsHost={cardsHost}
             onStation={(s) => onSelect(s ? s.id : null)}
             onLabelPick={(name) => {
               // Labels are one per place; a place can be several stops. Resolve to the first
@@ -716,11 +845,6 @@ function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
         </Suspense>
       ) : (
         <div className="flex h-full items-center justify-center text-sm/6 text-gray-600 dark:text-gray-400">Peta rel tidak dapat dimuatkan.</div>
-      )}
-      {trainInfo && !selected && (
-        <p className="pointer-events-none absolute bottom-16 left-1/2 z-20 max-w-[calc(100%-1.5rem)] -translate-x-1/2 rounded-full bg-white/90 px-3 py-1 font-mono text-xs text-gray-700 shadow ring-1 ring-gray-950/10 dark:bg-gray-900/90 dark:text-gray-300 dark:ring-white/10">
-          {trainInfo}
-        </p>
       )}
     </MapFrame>
   );
@@ -883,6 +1007,10 @@ function StationDetail({
   const station = rail.stations.find((s) => s.id === id)!;
   const here = rail.stations.filter((s) => s.name === station.name);
   const directions = `https://www.google.com/maps/dir/?api=1&destination=${station.lat},${station.lng}&travelmode=transit`;
+  // Malaysian weekday and date: the timetable that runs today, and whether the feed has run out.
+  const { weekday } = nowLocal();
+  const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10).replaceAll("-", "");
+  let expired = false;
   return (
     <div className="p-4 pt-3 sm:pt-4">
       <h2 className="pr-8 text-xl font-semibold tracking-tight">{station.name}</h2>
@@ -918,6 +1046,8 @@ function StationDetail({
           const i = onLine.findIndex((x) => x.id === s.id);
           const near = [onLine[i - 1], onLine[i + 1]].filter(Boolean);
           const canGo = !shownLine || shownLine === s.line;
+          const tt = trainTimesOn(s.times, rail.services, weekday);
+          if (tt?.until && today > tt.until) expired = true;
           return (
             <li key={s.id} className="py-3">
               <p className="flex items-center gap-2 text-sm font-medium">
@@ -931,6 +1061,21 @@ function StationDetail({
                 <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
                   Tren setiap {l.headway[0]}-{l.headway[1]} minit (jadual)
                 </p>
+              )}
+              {tt && (
+                <div className="mt-2 text-xs">
+                  <p className="text-gray-500 dark:text-gray-400">Tren pertama - terakhir hari ini ({tt.label})</p>
+                  <ul className="mt-0.5 grid gap-0.5">
+                    {tt.rows.map((row) => (
+                      <li key={row.to} className="flex justify-between gap-3 text-gray-700 dark:text-gray-300">
+                        <span>Ke {row.to}</span>
+                        <span className="tabular-nums">
+                          {row.first} - <span className="font-semibold text-gray-950 dark:text-white">{row.last}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
               {near.length > 0 && (
                 <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
@@ -955,7 +1100,10 @@ function StationDetail({
           );
         })}
       </ul>
-      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Kekerapan ikut jadual GTFS Prasarana, bukan masa tren sebenar.</p>
+      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+        Kekerapan dan masa tren pertama/terakhir ikut jadual GTFS Prasarana (anggaran), bukan masa tren sebenar. Cuti umum mungkin berbeza.
+        {expired && " Jadual GTFS ini telah tamat tempoh - semak dengan Rapid KL."}
+      </p>
     </div>
   );
 }

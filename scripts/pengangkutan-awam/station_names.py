@@ -11,6 +11,8 @@ Prasarana's stops.txt quirks, in one place:
     interchange matches its other platforms.
   - One interchange is spelt two ways in the feed (USJ7 / USJ 7).
   - Names arrive SHOUTING and must come out Title Case, except for acronyms.
+  - Line names lost their mode prefix ("Ampang Line", was "LRT Ampang Line"); the route's
+    category puts it back. The Shah Alam line came back magenta (#FF00FF, a placeholder).
 
 Keep in step with shapes.py: it imports from here, so there is one definition.
 """
@@ -25,10 +27,27 @@ SPONSOR = (
     " - UOB",
     " - REDONE",
     " - CBP COOPBANK PERTAMA",
+    " - PETWORLD",
 )
 
 # Stops the feed spells two ways.
-SPELLING = {"USJ7": "USJ 7"}
+SPELLING = {"USJ7": "USJ 7", "KINRARA BK5": "KINRARA"}
+
+# Modes the line name is prefixed with (routes.txt "category"); the Monorail (MRL) never had one.
+LINE_PREFIX = ("LRT", "MRT", "BRT")
+
+# Line colours the feed gets wrong: route_id -> hex.
+LINE_COLOR = {"SA": "#00A9E0"}
+
+
+def line_name(route: dict) -> str:
+    """'Ampang Line' (category LRT) -> 'LRT Ampang Line'; already prefixed or MRL -> as is."""
+    name, mode = route["route_long_name"].strip(), route.get("category", "").strip().upper()
+    return f"{mode} {name}" if mode in LINE_PREFIX and not name.upper().startswith(mode + " ") else name
+
+
+def line_color(route: dict) -> str:
+    return LINE_COLOR.get(route["route_id"], "#" + route["route_color"].lstrip("#"))
 
 # Words that stay upper case in a Title Case name.
 ACRONYMS = {

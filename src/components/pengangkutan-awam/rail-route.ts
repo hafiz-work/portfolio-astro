@@ -3,7 +3,28 @@
 // Adjacent = consecutive station numbers on one line (GTFS stop_ids run in line order, "KJ13");
 // a transfer = the same station name on another line. Check: bun scripts/check-rail-route.ts
 
-export type RailStation = { id: string; name: string; lat: number; lng: number; line: string; oku: boolean };
+/** Per direction: [destination, [first, last] ("HH:MM") or null for each entry of RailService[]]. */
+export type StationTimes = [string, ([string, string] | null)[]][];
+export type RailStation = { id: string; name: string; lat: number; lng: number; line: string; oku: boolean; times?: StationTimes };
+/** A GTFS service: the weekdays it runs (0 = Sunday) and the feed's end date (yyyymmdd). */
+export type RailService = { id: string; days: number[]; until?: string | null };
+
+const HARI = ["Ahad", "Isnin", "Selasa", "Rabu", "Khamis", "Jumaat", "Sabtu"];
+
+/**
+ * First and last train at a stop on `weekday` (0 = Sunday), one row per direction, from the service
+ * running that day. `label` names the days that timetable covers ("Isnin-Jumaat"); null when no
+ * service runs that day or the stop has no times.
+ */
+export function trainTimesOn(times: StationTimes | undefined, services: RailService[] | undefined, weekday: number) {
+  const i = services?.findIndex((sv) => sv.days.includes(weekday)) ?? -1;
+  if (i < 0 || !times?.length) return null;
+  const rows = times.flatMap(([to, per]) => (per[i] ? [{ to, first: per[i]![0], last: per[i]![1] }] : []));
+  if (!rows.length) return null;
+  const days = services![i].days;
+  const label = days.length > 2 ? `${HARI[days[0]]}-${HARI[days.at(-1)!]}` : days.map((d) => HARI[d]).join(" & ");
+  return { rows, label, until: services![i].until ?? null };
+}
 export type Leg = {
   line: string;
   from: RailStation;

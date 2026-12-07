@@ -169,6 +169,9 @@ export type Engine = {
   reset: () => void;
   /** The box was moved in the page: fit the canvas to it. */
   resize: () => void;
+  /** Pixels of the box covered by the page's UI (top bar, card column, bottom sheet): focus, follow,
+   * orbit and fits centre on what is left. */
+  setPadding: (p: { top: number; right: number; bottom: number; left: number }) => void;
   /** Fade the whole rail network (tracks, tunnels, stations, trains) behind a bus route. */
   setRailDim: (on: boolean) => void;
   /** Show or hide the bus stop names. */
@@ -775,13 +778,21 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
     }
     return best;
   }
+  // Wanted padding (setPadding). A flight animates padding from where it started, so one set
+  // mid-flight is undone when it lands: put it back once the map stops.
+  let want: { top: number; right: number; bottom: number; left: number } | null = null;
+  const padOff = () => {
+    if (!want) return false;
+    const now = map.getPadding();
+    return (['top', 'right', 'bottom', 'left'] as const).some((k) => Math.abs((now[k] ?? 0) - want![k]) >= 2);
+  };
   function focusStation(id: string | null) {
     const marker = id ? markerFor(id) : undefined;
     if (!marker) {
       mode = 'none';
       return;
     }
-    map.flyTo({ center: ll(marker.pos.x, marker.pos.z), zoom: Math.max(map.getZoom(), 16.5), pitch: flat ? 0 : 58, duration: 1400, essential: true });
+    map.flyTo({ center: ll(marker.pos.x, marker.pos.z), zoom: Math.max(map.getZoom(), 16.5), pitch: flat ? 0 : 58, duration: 1400, essential: true, ...(want && { padding: want }) });
     mode = flat ? 'none' : 'fly';
     flyStart = performance.now();
   }
@@ -791,7 +802,13 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
   // jumpTo per frame: a user gesture simply interrupts the slice, and the next one starts once the
   // map is idle again - so zooming while focused stays smooth.
   let anim = false;
-  map.on('moveend', () => (anim = false));
+  map.on('moveend', () => {
+    anim = false;
+    if (padOff() && !map.isMoving()) {
+      anim = true;
+      map.easeTo({ padding: want!, duration: 300 });
+    }
+  });
   const linear = (k: number) => k;
   function step() {
     raf = requestAnimationFrame(step);
@@ -940,6 +957,14 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       for (const id of built.groups.keys()) this.setLineVisible(id, true);
     },
     resize: () => map.resize(),
+    setPadding(p) {
+      want = p;
+      // Mid-flight (a focus flyTo, an orbit slice): moveend applies it - an easeTo now would cancel
+      // the flight. Otherwise glide, so the view doesn't jump.
+      if (!padOff() || map.isMoving()) return;
+      anim = true;
+      map.easeTo({ padding: p, duration: 300 });
+    },
     setRailDim(on) {
       for (const { m, opacity, transparent } of railMats) {
         m.opacity = on ? opacity * 0.18 : opacity;

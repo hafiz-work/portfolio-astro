@@ -9,7 +9,8 @@
                                             minutes between buses (10th/90th percentile; null if
                                             one bus)
   public/data/pengangkutan-awam/rel.json                    - Rapid KL rail network: lines (colour, shapes,
-                                            scheduled headway) + stations
+                                            scheduled headway) + stations (with first/last train
+                                            per direction for each service) + services (weekdays)
 
 Static files (served from the CDN, no Worker) fetched by the /pengangkutan-awam island only when a
 route or the rail view is picked. Shapes are simplified (Douglas-Peucker, ~3 m) and
@@ -17,6 +18,7 @@ rounded to 5 decimals (~1 m). Re-run with routes.py when operators change routes
 
     python3 scripts/pengangkutan-awam/shapes.py          # bus routes + rel.json
     python3 scripts/pengangkutan-awam/shapes.py --bus    # bus routes only (rel.json untouched)
+    python3 scripts/pengangkutan-awam/shapes.py --rail   # rel.json only (bus files untouched)
 """
 
 import csv
@@ -160,9 +162,44 @@ def route_stops(z, lines):
     return out
 
 
+def rail_times(z):
+    """Rail: first and last departure at each stop, per direction (headsign destination) and service.
+    frequencies.txt trips are templates leaving the first stop every headway_secs from start_time
+    up to (not at) end_time - the earlier reading, so a last train is never shown later than the
+    template allows. A trip's own last stop is skipped: nothing leaves a terminus towards itself.
+    Returns ({(stop_id, dest): {service_id: [first, last]}}, [service_id, ...] in first-seen order)."""
+    trips = {t["trip_id"]: t for t in rows(z, "trips.txt")}
+    freq = defaultdict(list)
+    for f in rows(z, "frequencies.txt"):
+        s, e = mins(f["start_time"]), mins(f["end_time"])
+        if f["trip_id"] in trips and s is not None and e is not None:
+            freq[f["trip_id"]].extend(range(s, e, max(1, int(f["headway_secs"]) // 60)))
+    by_trip = defaultdict(list)
+    for st in rows(z, "stop_times.txt"):
+        t = mins(st.get("departure_time") or st.get("arrival_time") or "")
+        if st["trip_id"] in trips and t is not None:
+            by_trip[st["trip_id"]].append((int(st["stop_sequence"]), st["stop_id"], t))
+    out = defaultdict(dict)
+    services = []
+    for trip, ss in by_trip.items():
+        ss.sort()
+        info = trips[trip]
+        dest = re.sub(r"^.*\bto\s+", "", info.get("trip_headsign", "")).strip()
+        sv = info.get("service_id", "")
+        if sv not in services:
+            services.append(sv)
+        starts = freq.get(trip) or [ss[0][2]]
+        for _, stop_id, t in ss[:-1]:
+            off = t - ss[0][2]
+            lo, hi = min(starts) + off, max(starts) + off
+            cur = out[(stop_id, dest)].get(sv)
+            out[(stop_id, dest)][sv] = [min(lo, cur[0]), max(hi, cur[1])] if cur else [lo, hi]
+    return out, services
+
+
 # Bus (and any feed with shapes): one file per route. Only each feed's own folder is cleared - the
-# rail files beside them (rel.json, rel3d.json from shapes3d.py) stay.
-for feed in FEEDS:
+# rail files beside them (rel.json, rel3d.json from shapes3d.py) stay. --rail skips them.
+for feed in [] if "--rail" in sys.argv else FEEDS:
     try:
         z = load(feed["static"])
     except (zipfile.BadZipFile, OSError) as e:
@@ -185,7 +222,7 @@ if "--bus" in sys.argv:
 # Prasarana's stops.txt quirks: Kajang Line stops say route "MRT" (routes.txt: "KGL"),
 # sponsor names ride along on some stations and one interchange is spelt two ways -
 # so interchanges match by name, names are cleaned in station_names.py (shared with shapes3d.py).
-from station_names import STOP_ROUTE, station_name  # noqa: E402
+from station_names import STOP_ROUTE, line_color, line_name, station_name  # noqa: E402
 
 
 # Rapid KL rail: no live positions on data.gov.my, so the network itself.
@@ -196,14 +233,24 @@ trip_route = {t["trip_id"]: t["route_id"] for t in rows(z, "trips.txt")}
 for f in rows(z, "frequencies.txt"):
     if f["trip_id"] in trip_route:
         headway[trip_route[f["trip_id"]]].append(int(f["headway_secs"]) // 60)
+times, services = rail_times(z)
+DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]  # JS getDay order
+calendar = {c["service_id"]: c for c in rows(z, "calendar.txt")}
+hm = lambda m: f"{m // 60 % 24:02d}:{m % 60:02d}"  # noqa: E731 - GTFS times run past 24:00
+# Which service runs on which weekday (0 = Sunday), and until when the feed says it is valid.
+rel_services = [
+    {"id": sv, "days": [i for i, d in enumerate(DAYS) if calendar.get(sv, {}).get(d) == "1"], "until": calendar.get(sv, {}).get("end_date")}
+    for sv in services
+]
 rel = {
+    "services": rel_services,
     "lines": [
         {
             "id": r["route_id"],
             "short": r["route_short_name"],
-            "name": r["route_long_name"],
+            "name": line_name(r),
             "ends": r.get("route_desc", ""),
-            "color": "#" + r["route_color"].lstrip("#"),
+            "color": line_color(r),
             "headway": [min(headway[r["route_id"]]), max(headway[r["route_id"]])] if headway[r["route_id"]] else None,
             "shapes": lines.get(r["route_id"], []),
         }
@@ -218,6 +265,12 @@ rel = {
             "lng": round(float(s["stop_lon"]), 6),
             "line": STOP_ROUTE.get(s["route_id"], s["route_id"]),
             "oku": s.get("isOKU", "").lower() == "true",
+            # [destination, [first, last] or null per entry of "services"], one per direction.
+            "times": [
+                [dest, [[hm(fl[0]), hm(fl[1])] if (fl := by_sv.get(sv["id"])) else None for sv in rel_services]]
+                for (stop_id, dest), by_sv in sorted(times.items())
+                if stop_id == s["stop_id"]
+            ],
         }
         for s in rows(z, "stops.txt")
         if s.get("status", "valid") == "valid"

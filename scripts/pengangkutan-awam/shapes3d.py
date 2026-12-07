@@ -485,7 +485,7 @@ def main() -> int:
     # Import from station_names, never from shapes: that file is a script and writes public/data
     # as a side effect of being imported.
     sys.path.insert(0, str(pathlib.Path(__file__).parent))
-    from station_names import station_name  # noqa: PLC0415 - sibling module, reused deliberately
+    from station_names import line_color, line_name, station_name  # noqa: PLC0415 - sibling module, reused deliberately
 
     stops_by_id = {
         s["stop_id"]: {
@@ -663,9 +663,9 @@ def main() -> int:
             {
                 "id": route_id,
                 "short": route["route_short_name"],
-                "name": route["route_long_name"],
+                "name": line_name(route),
                 "ends": route.get("route_desc", ""),
-                "color": "#" + route["route_color"].lstrip("#"),
+                "color": line_color(route),
                 "mode": route.get("category", "").lower() or "rail",
                 "directions": directions,
                 "stations": stations,
