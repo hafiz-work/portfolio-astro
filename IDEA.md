@@ -22,6 +22,23 @@ Nombor Kecemasan follow-ups: verify and add Talian HEAL 15555 (KKM), MCMC aduan,
 operators (KL-Karak/LPT1, LDP, SPRINT, DUKE, WCE, LEKAS…) - official sources only; see the
 header comment in `src/data/kecemasan.ts`.
 
+Pengangkutan Awam follow-ups (2026-12-07; see CLAUDE.md -> Pengangkutan Awam):
+1. **Shareable journeys** - planner stations in the URL (`?dari=KJ24&ke=AG18`, like `?stesen=`), so
+   "Kongsi" shares the trip and the link draws it. Small; CLAUDE.md wants app state in the URL.
+2. **Recent journeys** - last 3-5 planned trips on the device (localStorage), one-tap chips in the
+   planner. Small; pairs with 1.
+3. **Hentian bas terdekat** - like Stesen terdekat for bus stops. Needs one all-stops index per feed
+   from `shapes.py` (stops are per route today). Medium.
+4. **Cuti umum timetable** - on a public holiday (`src/data/cuti-umum.ts`) use the Sunday service for
+   station times, journey time and last train, labelled "jadual hari Ahad (cuti umum)" - GTFS has no
+   holiday rule, so it is an assumption, not a fact.
+5. **Expiry note in the planner** - the station card says "tamat tempoh" past the feed's `until`;
+   the planner's journey time / last-train line do not. A few lines.
+6. **Real-phone test** - sheet drag/flick, follow + auto-rotate, Stesen terdekat and the planner
+   were only tested in an emulated 375x812 view.
+- Not recommended: **fares** (the rail GTFS has no fare files - a hand-copied station-to-station
+  table to keep current) and a **faster bus <-> rail switch** (~70 ms React remount, not noticeable).
+
 ## 2. Harga Emas Kijang Emas - `/harga-emas`
 
 - **Data:** Bank Negara Malaysia open API, verified:
@@ -74,6 +91,9 @@ header comment in `src/data/kecemasan.ts`.
 - **Effort:** small. Low priority - fewer people look for it.
 
 ## 24. Cari Taska Berdaftar (JKM) - `/taska`
+
+**Built 2026-12-07:** list by state/district + name search, live from JKM a page at a time (`/taska`, see CLAUDE.md).
+Still open below: "Taska terdekat" on a map (needs the crawl or the KPWKM data request).
 
 Checked 2026-10-21 (idea from a friend: taska / tadika / rumah pengasuh).
 
