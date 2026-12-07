@@ -28,15 +28,13 @@ const sidebarOpen = Astro.cookies.get("sidebar_state")?.value !== "false";
   noindex
   class="font-inter"
 >
-  {
-    variant === "auth" ? (
-      <AuthShell client:load title={title} switchTo={switchTo}>
-        <slot />
-      </AuthShell>
-    ) : (
-      <AccountShell client:load path={path} defaultOpen={sidebarOpen}>
-        <slot />
-      </AccountShell>
-    )
-  }
+  {variant === "auth" ? (
+    <AuthShell client:load title={title} switchTo={switchTo}>
+      <slot />
+    </AuthShell>
+  ) : (
+    <AccountShell client:load path={path} defaultOpen={sidebarOpen}>
+      <slot />
+    </AccountShell>
+  )}
 </CoreLayout>

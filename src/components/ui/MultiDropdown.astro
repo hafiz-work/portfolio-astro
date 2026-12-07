@@ -48,30 +48,24 @@ const {
         {placeholder}
       </span>
       <div class="flex shrink-0 items-center text-gray-400">
-        <ChevronDown
-          className="w-4 h-4 transform transition-transform duration-200"
-        />
+        <ChevronDown className="w-4 h-4 transform transition-transform duration-200" />
       </div>
     </button>
 
-    <div
-      class="dropdown-menu menu max-h-60 hidden origin-top transition-all duration-200"
-    >
+    <div class="dropdown-menu menu max-h-60 hidden origin-top transition-all duration-200">
       <ul>
-        {
-          options.map((option) => (
-            <li>
-              <button
-                type="button"
-                class="dropdown-item menu-item justify-between"
-                data-value={option.value}
-              >
-                <span class="min-w-0 truncate">{option.label}</span>
-                <Check className="indicator h-4 w-4 shrink-0 opacity-0" />
-              </button>
-            </li>
-          ))
-        }
+        {options.map((option) => (
+          <li>
+            <button
+              type="button"
+              class="dropdown-item menu-item justify-between"
+              data-value={option.value}
+            >
+              <span class="min-w-0 truncate">{option.label}</span>
+              <Check className="indicator h-4 w-4 shrink-0 opacity-0" />
+            </button>
+          </li>
+        ))}
       </ul>
     </div>
   </div>

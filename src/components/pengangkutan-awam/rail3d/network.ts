@@ -60,6 +60,16 @@ export function serviceKey(weekday: number): ServiceKey {
   return weekday === 0 ? 'sunday' : weekday === 6 ? 'saturday' : 'weekday';
 }
 
+/**
+ * "From Gombak to Putra Heights" -> "Putra Heights".
+ *
+ * The feed writes every headsign this way. A card only has room for the destination, and "From X to Y"
+ * wastes half the width repeating where the train came from.
+ */
+export function headTo(headsign: string): string {
+  return headsign.replace(/^From .*? to /i, '').trim();
+}
+
 /** True when `seconds` falls inside a window and the window still has a train running. */
 export function inWindow(window: [number, number, number], seconds: number): boolean {
   return seconds >= window[0] && seconds <= window[1];
@@ -71,6 +81,47 @@ let cached: Promise<Network> | null = null;
  * Fetch and parse the network once per session. The promise is cached so two components mounting
  * together cannot trigger two 245 KB downloads.
  */
+/** Metres from the line's centre to each direction's track. */
+export const TRACK_OFF = 2.3;
+/** In a tunnel each track has its own bore, centres 7 m apart (KL MRT twin bores). */
+export const BORE_HALF = 3.5;
+/** Metres over which the tracks ease apart before a portal, so they enter the bores, not the wall. */
+const SPREAD = 120;
+
+/** Offset from the centreline at `along`: TRACK_OFF on viaduct, BORE_HALF in a tunnel, smoothstep between. */
+export function trackOff(tunnels: [number, number][], along: number): number {
+  let o = TRACK_OFF;
+  for (const [t0, t1] of tunnels) {
+    const d = along < t0 ? t0 - along : along > t1 ? along - t1 : 0;
+    if (d < SPREAD) {
+      const k = 1 - d / SPREAD;
+      o = Math.max(o, TRACK_OFF + (BORE_HALF - TRACK_OFF) * k * k * (3 - 2 * k));
+    }
+  }
+  return o;
+}
+
+/**
+ * Moves a direction's path sideways to the left of travel (Malaysian rail runs on the left), in place.
+ * GTFS gives both directions the same centreline; without this both tracks, trains and bores draw on
+ * top of each other. `dist` is unchanged: 2 m sideways does not change length measurably.
+ */
+export function offsetLeft(path: [number, number, number][], off: number | ((i: number) => number)) {
+  const n = path.length;
+  if (n < 2) return;
+  const shifted = path.map((p, i) => {
+    const a = path[Math.max(0, i - 1)];
+    const b = path[Math.min(n - 1, i + 1)];
+    const dx = b[0] - a[0];
+    const dz = b[2] - a[2];
+    const len = Math.hypot(dx, dz) || 1;
+    const o = typeof off === 'number' ? off : off(i);
+    // Left of travel with x east and z south (y up): (dz, -dx).
+    return [p[0] + (dz / len) * o, p[1], p[2] - (dx / len) * o] as [number, number, number];
+  });
+  for (let i = 0; i < n; i++) path[i] = shifted[i];
+}
+
 export function loadNetwork(url = '/data/pengangkutan-awam/rel3d.json'): Promise<Network> {
   cached ??= fetch(url, { credentials: 'same-origin' })
     .then(async (res) => {
@@ -87,6 +138,7 @@ export function loadNetwork(url = '/data/pengangkutan-awam/rel3d.json'): Promise
           if (dir.stopIds.length !== dir.stopAlong.length) {
             throw new Error(`${line.short}: stopIds vs stopAlong`);
           }
+          offsetLeft(dir.path, (i) => trackOff(dir.tunnels, dir.dist[i]));
         }
       }
       return data;

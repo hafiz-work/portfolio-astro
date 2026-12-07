@@ -263,14 +263,14 @@ const controlClass =
     data-iqamah={settings.iqamah}
     data-today={today}
     data-server-now={Date.now()}
-    data-tomorrow-subuh={times
-      ? hhmm(tomorrowRamadan ? times.tomorrow.imsak : times.tomorrow.fajr)
-      : undefined}
-    data-subuh-label={tomorrowRamadan
-      ? "Sahur berakhir"
-      : jawi
-        ? "صبح"
-        : "Subuh"}
+    data-tomorrow-subuh={
+      times
+        ? hhmm(tomorrowRamadan ? times.tomorrow.imsak : times.tomorrow.fajr)
+        : undefined
+    }
+    data-subuh-label={
+      tomorrowRamadan ? "Sahur berakhir" : jawi ? "صبح" : "Subuh"
+    }
     class="fixed inset-0 flex flex-col overflow-hidden bg-(--pm-bg) p-[calc(3*var(--u))] text-(--pm-fg) select-none portrait:overflow-y-auto"
   >
     <!-- Background photos: two layers so a new photo can fade in over the old one.
@@ -283,18 +283,13 @@ const controlClass =
       <div class="pm-bg-layer"></div>
       <div class="pm-bg-layer"></div>
     </div>
-    <header
-      class="flex items-start justify-between gap-[calc(2*var(--u))] portrait:flex-col"
-    >
+    <header class="flex items-start justify-between gap-[calc(2*var(--u))] portrait:flex-col">
       <div>
-        <p
-          class="font-mono text-[calc(1.3*var(--u))] tracking-widest text-(--pm-accent) uppercase"
-        >
-          Waktu Solat · {zone.code}{settings.masjid && ` · ${zone.daerah}`}
+        <p class="font-mono text-[calc(1.3*var(--u))] tracking-widest text-(--pm-accent) uppercase">
+          Waktu Solat · {zone.code}
+          {settings.masjid && ` · ${zone.daerah}`}
         </p>
-        <p
-          class="mt-[calc(0.5*var(--u))] text-[calc(2.2*var(--u))] font-medium tracking-tight"
-        >
+        <p class="mt-[calc(0.5*var(--u))] text-[calc(2.2*var(--u))] font-medium tracking-tight">
           {settings.masjid || `${zone.daerah}, ${zone.negeri}`}
         </p>
       </div>
@@ -302,28 +297,22 @@ const controlClass =
         <p class="text-[calc(2.2*var(--u))] font-medium tracking-tight">
           {dateLabel}
         </p>
-        {
-          times && (
-            <p class="mt-[calc(0.5*var(--u))] font-mono text-[calc(1.3*var(--u))] tracking-widest text-(--pm-muted) uppercase">
-              {digits(formatHijri(times.today.hijri))}
-            </p>
-          )
-        }
-        {
-          times?.bearing && (
-            <p class="mt-[calc(0.3*var(--u))] font-mono text-[calc(1.1*var(--u))] tracking-widest text-(--pm-faint) uppercase">
-              Kiblat {digits(times.bearing)}
-            </p>
-          )
-        }
-        {
-          weather && (
-            <p class="mt-[calc(0.3*var(--u))] text-[calc(1.3*var(--u))] text-(--pm-muted)">
-              Cuaca: {weather.summary} ·{" "}
-              {digits(`${weather.min}–${weather.max}`)}°C
-            </p>
-          )
-        }
+        {times && (
+          <p class="mt-[calc(0.5*var(--u))] font-mono text-[calc(1.3*var(--u))] tracking-widest text-(--pm-muted) uppercase">
+            {digits(formatHijri(times.today.hijri))}
+          </p>
+        )}
+        {times?.bearing && (
+          <p class="mt-[calc(0.3*var(--u))] font-mono text-[calc(1.1*var(--u))] tracking-widest text-(--pm-faint) uppercase">
+            Kiblat {digits(times.bearing)}
+          </p>
+        )}
+        {weather && (
+          <p class="mt-[calc(0.3*var(--u))] text-[calc(1.3*var(--u))] text-(--pm-muted)">
+            Cuaca: {weather.summary} · {digits(`${weather.min}–${weather.max}`)}
+            °C
+          </p>
+        )}
       </div>
     </header>
 
@@ -337,13 +326,13 @@ const controlClass =
         data-view="clock"
         class="pm-view flex flex-col items-center [grid-area:1/1]"
       >
-        <p
-          class="flex items-baseline gap-[calc(1.5*var(--u))] leading-none font-medium tracking-tighter tabular-nums"
-        >
+        <p class="flex items-baseline gap-[calc(1.5*var(--u))] leading-none font-medium tracking-tighter tabular-nums">
           <span
             id="display-clock"
-            class="text-[calc(13*var(--u))] portrait:text-[20vw]">--:--</span
+            class="text-[calc(13*var(--u))] portrait:text-[20vw]"
           >
+            --:--
+          </span>
           <span
             id="display-suffix"
             class="text-[calc(3*var(--u))] tracking-normal text-(--pm-muted) portrait:text-[6vw]"
@@ -352,113 +341,102 @@ const controlClass =
         <p
           id="display-next"
           class="mt-[calc(1.5*var(--u))] text-[calc(3*var(--u))] font-medium tracking-tight text-(--pm-accent) tabular-nums"
-        >
-        </p>
-        {
-          reminder && (
-            <figure class="mt-[calc(2.5*var(--u))] max-w-[calc(72*var(--u))] text-center">
-              {reminder.arabic && (
-                <p
+        ></p>
+        {reminder && (
+          <figure class="mt-[calc(2.5*var(--u))] max-w-[calc(72*var(--u))] text-center">
+            {reminder.arabic && (
+              <p
+                lang="ar"
+                dir="rtl"
+                class="line-clamp-2 text-[calc(2.2*var(--u))] leading-[1.8]"
+              >
+                {reminder.arabic}
+              </p>
+            )}
+            <blockquote class="mt-[calc(0.6*var(--u))] line-clamp-3 text-[calc(1.5*var(--u))] leading-snug text-(--pm-muted)">
+              {reminder.text}
+            </blockquote>
+            <figcaption class="mt-[calc(0.6*var(--u))] font-mono text-[calc(0.9*var(--u))] tracking-widest text-(--pm-faint) uppercase">
+              {reminder.kind === "ayat" ? "Ayat hari ini" : "Hadis hari ini"} ·{" "}
+              {reminder.sourceAr && (
+                <span
                   lang="ar"
                   dir="rtl"
-                  class="line-clamp-2 text-[calc(2.2*var(--u))] leading-[1.8]"
+                  class="font-sans tracking-normal normal-case"
                 >
-                  {reminder.arabic}
-                </p>
+                  {reminder.sourceAr}
+                </span>
               )}
-              <blockquote class="mt-[calc(0.6*var(--u))] line-clamp-3 text-[calc(1.5*var(--u))] leading-snug text-(--pm-muted)">
-                {reminder.text}
-              </blockquote>
-              <figcaption class="mt-[calc(0.6*var(--u))] font-mono text-[calc(0.9*var(--u))] tracking-widest text-(--pm-faint) uppercase">
-                {reminder.kind === "ayat" ? "Ayat hari ini" : "Hadis hari ini"}{" "}
-                ·{" "}
-                {reminder.sourceAr && (
-                  <span
-                    lang="ar"
-                    dir="rtl"
-                    class="font-sans tracking-normal normal-case"
-                  >
-                    {reminder.sourceAr}
-                  </span>
-                )}
-                {reminder.sourceAr && reminder.source && " · "}
-                {reminder.source}
-              </figcaption>
-            </figure>
-          )
-        }
+              {reminder.sourceAr && reminder.source && " · "}
+              {reminder.source}
+            </figcaption>
+          </figure>
+        )}
       </div>
-      {
-        settings.pengumuman && (
-          <div
-            data-view="notice"
-            aria-hidden="true"
-            class="pm-view pm-view-off flex max-w-[calc(80*var(--u))] flex-col items-center text-center [grid-area:1/1]"
-          >
-            <p class="rounded-full bg-(--pm-accent) px-[calc(1.5*var(--u))] py-[calc(0.4*var(--u))] font-mono text-[calc(1.2*var(--u))] font-semibold tracking-widest text-(--pm-bg) uppercase">
-              Pengumuman
-            </p>
-            <p class="mt-[calc(2*var(--u))] text-[calc(4*var(--u))] leading-tight font-medium tracking-tight text-balance">
-              {settings.pengumuman}
-            </p>
-          </div>
-        )
-      }
+      {settings.pengumuman && (
+        <div
+          data-view="notice"
+          aria-hidden="true"
+          class="pm-view pm-view-off flex max-w-[calc(80*var(--u))] flex-col items-center text-center [grid-area:1/1]"
+        >
+          <p class="rounded-full bg-(--pm-accent) px-[calc(1.5*var(--u))] py-[calc(0.4*var(--u))] font-mono text-[calc(1.2*var(--u))] font-semibold tracking-widest text-(--pm-bg) uppercase">
+            Pengumuman
+          </p>
+          <p class="mt-[calc(2*var(--u))] text-[calc(4*var(--u))] leading-tight font-medium tracking-tight text-balance">
+            {settings.pengumuman}
+          </p>
+        </div>
+      )}
     </div>
 
-    {
-      times ? (
-        <dl class="grid grid-cols-7 gap-(--u) portrait:grid-cols-1">
-          {rows.map((r) => (
-            <div
-              data-label={r.label}
-              data-countdown={r.tag ?? r.label}
-              data-time={hhmm(r.time)}
-              data-azan={r.azan ? "" : undefined}
-              data-target={r.target ? "" : undefined}
-              class="rounded-[calc(1.2*var(--u))] bg-(--pm-card) px-(--u) py-[calc(1.4*var(--u))] text-center ring-1 backdrop-blur-md ring-(--pm-ring) transition-colors portrait:flex portrait:items-center portrait:justify-between portrait:text-left data-next:bg-(--pm-next) data-next:ring-(--pm-accent) data-past:opacity-40"
+    {times ? (
+      <dl class="grid grid-cols-7 gap-(--u) portrait:grid-cols-1">
+        {rows.map((r) => (
+          <div
+            data-label={r.label}
+            data-countdown={r.tag ?? r.label}
+            data-time={hhmm(r.time)}
+            data-azan={r.azan ? "" : undefined}
+            data-target={r.target ? "" : undefined}
+            class="rounded-[calc(1.2*var(--u))] bg-(--pm-card) px-(--u) py-[calc(1.4*var(--u))] text-center ring-1 backdrop-blur-md ring-(--pm-ring) transition-colors portrait:flex portrait:items-center portrait:justify-between portrait:text-left data-next:bg-(--pm-next) data-next:ring-(--pm-accent) data-past:opacity-40"
+          >
+            <dt
+              lang={jawi ? "ar" : undefined}
+              class:list={[
+                "text-[calc(1.3*var(--u))] text-(--pm-muted)",
+                jawi
+                  ? "font-sans text-[calc(1.8*var(--u))]"
+                  : "font-mono tracking-widest uppercase",
+              ]}
             >
-              <dt
-                lang={jawi ? "ar" : undefined}
-                class:list={[
-                  "text-[calc(1.3*var(--u))] text-(--pm-muted)",
-                  jawi
-                    ? "font-sans text-[calc(1.8*var(--u))]"
-                    : "font-mono tracking-widest uppercase",
-                ]}
-              >
-                {r.label}
-              </dt>
-              <dd
-                class:list={[
-                  "mt-[calc(0.5*var(--u))] text-[calc(3.6*var(--u))] leading-none portrait:mt-0 font-medium tracking-tighter tabular-nums",
-                  !r.azan && "text-(--pm-muted)",
-                ]}
-              >
-                {showTime(r.time)}
+              {r.label}
+            </dt>
+            <dd
+              class:list={[
+                "mt-[calc(0.5*var(--u))] text-[calc(3.6*var(--u))] leading-none portrait:mt-0 font-medium tracking-tighter tabular-nums",
+                !r.azan && "text-(--pm-muted)",
+              ]}
+            >
+              {showTime(r.time)}
+            </dd>
+            {r.tag && (
+              <dd class="mt-[calc(0.6*var(--u))] text-[calc(1.1*var(--u))] font-medium text-(--pm-accent) portrait:mt-0">
+                {r.tag}
               </dd>
-              {r.tag && (
-                <dd class="mt-[calc(0.6*var(--u))] text-[calc(1.1*var(--u))] font-medium text-(--pm-accent) portrait:mt-0">
-                  {r.tag}
-                </dd>
-              )}
-            </div>
-          ))}
-        </dl>
-      ) : (
-        <p class="text-center text-[calc(2*var(--u))] text-(--pm-muted)">
-          Waktu solat tak dapat diambil dari JAKIM. Skrin akan cuba semula
-          sebentar lagi.
-        </p>
-      )
-    }
+            )}
+          </div>
+        ))}
+      </dl>
+    ) : (
+      <p class="text-center text-[calc(2*var(--u))] text-(--pm-muted)">
+        Waktu solat tak dapat diambil dari JAKIM. Skrin akan cuba semula
+        sebentar lagi.
+      </p>
+    )}
 
-    <p
-      class="mt-[calc(1.5*var(--u))] text-center font-mono text-[calc(0.9*var(--u))] tracking-widest text-(--pm-faint) uppercase"
-    >
-      Sumber: {times?.source ?? "e-solat JAKIM"}{
-        times?.stale && " (data simpanan)"
-      } · hafizbahtiar.com/waktu-solat
+    <p class="mt-[calc(1.5*var(--u))] text-center font-mono text-[calc(0.9*var(--u))] tracking-widest text-(--pm-faint) uppercase">
+      Sumber: {times?.source ?? "e-solat JAKIM"}
+      {times?.stale && " (data simpanan)"} · hafizbahtiar.com/waktu-solat
     </p>
 
     <!-- Operator controls: hidden in full screen and while idle. Landscape (TV): icon +
@@ -520,8 +498,10 @@ const controlClass =
             <a
               href="/penafian"
               target="_blank"
-              class="underline underline-offset-2">Penafian penuh</a
+              class="underline underline-offset-2"
             >
+              Penafian penuh
+            </a>
           </p>
         </div>
         <div class="grid gap-4 sm:grid-cols-2">
@@ -544,10 +524,10 @@ const controlClass =
               placeholder="Contoh: Kuliah Maghrib malam ini bersama Ustaz Ahmad, selepas solat Maghrib."
               class={controlClass}
             />
-            <span class="text-xs font-normal text-(--pm-muted)"
-              >Dipapar 10 saat selepas setiap 20 saat jam (bukan dekat waktu
-              azan atau iqamah). Kosongkan untuk sembunyi. Maksimum 200 aksara.</span
-            >
+            <span class="text-xs font-normal text-(--pm-muted)">
+              Dipapar 10 saat selepas setiap 20 saat jam (bukan dekat waktu azan
+              atau iqamah). Kosongkan untuk sembunyi. Maksimum 200 aksara.
+            </span>
           </label>
           <label class={labelClass}>
             Zon
@@ -556,22 +536,15 @@ const controlClass =
                 name="zone"
                 class={`${controlClass} appearance-none pr-9`}
               >
-                {
-                  states.map((negeri) => (
-                    <optgroup label={negeri}>
-                      {SOLAT_ZONES.filter((z) => z.negeri === negeri).map(
-                        (z) => (
-                          <option
-                            value={z.code}
-                            selected={z.code === zone.code}
-                          >
-                            {z.code} - {z.daerah}
-                          </option>
-                        ),
-                      )}
-                    </optgroup>
-                  ))
-                }
+                {states.map((negeri) => (
+                  <optgroup label={negeri}>
+                    {SOLAT_ZONES.filter((z) => z.negeri === negeri).map((z) => (
+                      <option value={z.code} selected={z.code === zone.code}>
+                        {z.code} - {z.daerah}
+                      </option>
+                    ))}
+                  </optgroup>
+                ))}
               </select>
               <svg
                 class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-(--pm-muted)"
@@ -582,44 +555,43 @@ const controlClass =
                 <path
                   fill-rule="evenodd"
                   d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
-                  clip-rule="evenodd"></path>
+                  clip-rule="evenodd"
+                ></path>
               </svg>
             </span>
           </label>
-          {
-            selects.map((f) => (
-              <label class={labelClass}>
-                {f.label}
-                <span class="relative">
-                  <select
-                    name={f.name}
-                    class={`${controlClass} appearance-none pr-9`}
-                  >
-                    {f.options.map(([value, text]) => (
-                      <option
-                        value={value}
-                        selected={String(settings[f.name]) === value}
-                      >
-                        {text}
-                      </option>
-                    ))}
-                  </select>
-                  <svg
-                    class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-(--pm-muted)"
-                    viewBox="0 0 20 20"
-                    fill="currentColor"
-                    aria-hidden="true"
-                  >
-                    <path
-                      fill-rule="evenodd"
-                      d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
-                      clip-rule="evenodd"
-                    />
-                  </svg>
-                </span>
-              </label>
-            ))
-          }
+          {selects.map((f) => (
+            <label class={labelClass}>
+              {f.label}
+              <span class="relative">
+                <select
+                  name={f.name}
+                  class={`${controlClass} appearance-none pr-9`}
+                >
+                  {f.options.map(([value, text]) => (
+                    <option
+                      value={value}
+                      selected={String(settings[f.name]) === value}
+                    >
+                      {text}
+                    </option>
+                  ))}
+                </select>
+                <svg
+                  class="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-(--pm-muted)"
+                  viewBox="0 0 20 20"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path
+                    fill-rule="evenodd"
+                    d="M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06Z"
+                    clip-rule="evenodd"
+                  />
+                </svg>
+              </span>
+            </label>
+          ))}
           <label class={labelClass}>
             Iqamah (minit)
             <input
@@ -632,24 +604,25 @@ const controlClass =
               value={settings.iqamah}
               class={controlClass}
             />
-            <span class="text-xs font-normal text-(--pm-muted)"
-              >0 = tiada kiraan detik iqamah.</span
-            >
+            <span class="text-xs font-normal text-(--pm-muted)">
+              0 = tiada kiraan detik iqamah.
+            </span>
           </label>
         </div>
-        <div
-          class="flex flex-wrap items-center justify-end gap-2 border-t border-(--pm-ring) pt-5"
-        >
+        <div class="flex flex-wrap items-center justify-end gap-2 border-t border-(--pm-ring) pt-5">
           <a
             href={`?zone=${zone.code}`}
-            class="mr-auto text-sm text-(--pm-muted) underline">Set semula</a
+            class="mr-auto text-sm text-(--pm-muted) underline"
           >
+            Set semula
+          </a>
           <button
             type="button"
             data-close
             class="h-10 rounded-full px-5 text-sm ring-1 ring-(--pm-ring)"
-            >Batal</button
           >
+            Batal
+          </button>
           <button
             type="submit"
             class="h-10 rounded-full bg-sky-500 px-5 text-sm font-medium text-white hover:bg-sky-600"

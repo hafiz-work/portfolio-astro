@@ -28,9 +28,7 @@ const chipClass =
        with spacer rows between so the column dividers run the full list. -->
   <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
     <div class="line-y">
-      <h1
-        class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl"
-      >
+      <h1 class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl">
         <TechHeading
           text="Words worth keeping"
           fontSize={96}
@@ -45,149 +43,150 @@ const chipClass =
       </p>
     </div>
 
-    {
-      quotes.length > 0 ? (
-        <>
-          {presentCategories.length > 0 && (
-            <div class="line-y mt-10">
-              <div
-                role="group"
-                aria-label="Filter quotes by category"
-                class="mx-2 flex flex-wrap gap-2"
+    {quotes.length > 0 ? (
+      <>
+        {presentCategories.length > 0 && (
+          <div class="line-y mt-10">
+            <div
+              role="group"
+              aria-label="Filter quotes by category"
+              class="mx-2 flex flex-wrap gap-2"
+            >
+              <button
+                type="button"
+                data-quote-filter="all"
+                aria-pressed="true"
+                class={chipClass}
               >
+                All
+              </button>
+              {presentCategories.map((cat) => (
                 <button
                   type="button"
-                  data-quote-filter="all"
-                  aria-pressed="true"
+                  data-quote-filter={cat}
+                  aria-pressed="false"
                   class={chipClass}
                 >
-                  All
+                  {categoryLabel(cat)}
                 </button>
-                {presentCategories.map((cat) => (
-                  <button
-                    type="button"
-                    data-quote-filter={cat}
-                    aria-pressed="false"
-                    class={chipClass}
-                  >
-                    {categoryLabel(cat)}
-                  </button>
-                ))}
-              </div>
+              ))}
             </div>
-          )}
-          <div class="mt-12 mb-16 sm:mb-46 grid grid-cols-1 lg:grid-cols-[24rem_2.5rem_minmax(0,1fr)]">
-            {quotes.map((quote, i) => (
-              <div
-                class="contents"
-                data-quote-category={quoteCategories(quote.tags).join(" ")}
-              >
-                {/* Spacer sits before each quote; the first visible one's is hidden
+          </div>
+        )}
+        <div class="mt-12 mb-16 sm:mb-46 grid grid-cols-1 lg:grid-cols-[24rem_2.5rem_minmax(0,1fr)]">
+          {quotes.map((quote, i) => (
+            <div
+              class="contents"
+              data-quote-category={quoteCategories(quote.tags).join(" ")}
+            >
+              {/* Spacer sits before each quote; the first visible one's is hidden
                     (here and by the filter) so the dividers end on a hairline. */}
-                <div
-                  class="quote-spacer contents divide-x divide-gray-950/5 dark:divide-white/10"
-                  hidden={i === 0}
-                >
-                  <div class="h-16 max-lg:hidden" />
-                  <div class="h-16 max-lg:hidden" />
-                  <div class="h-16" />
-                </div>
-                <figure
-                  id={`q-${quote.id}`}
-                  class="scroll-offset line-y col-span-3 grid grid-cols-subgrid divide-x divide-gray-950/5 dark:divide-white/10"
-                >
-                  <figcaption class="px-2 font-mono text-sm/6 font-medium tracking-widest text-gray-500 uppercase max-lg:hidden">
-                    {quote.author}
-                  </figcaption>
-                  <div class="max-lg:hidden" />
-                  <div class="px-2">
-                    <div class="max-w-2xl">
-                      <div
-                        class="mb-4 font-mono text-sm/6 font-medium tracking-widest text-gray-500 uppercase lg:hidden"
-                        aria-hidden="true"
+              <div
+                class="quote-spacer contents divide-x divide-gray-950/5 dark:divide-white/10"
+                hidden={i === 0}
+              >
+                <div class="h-16 max-lg:hidden" />
+                <div class="h-16 max-lg:hidden" />
+                <div class="h-16" />
+              </div>
+              <figure
+                id={`q-${quote.id}`}
+                class="scroll-offset line-y col-span-3 grid grid-cols-subgrid divide-x divide-gray-950/5 dark:divide-white/10"
+              >
+                <figcaption class="px-2 font-mono text-sm/6 font-medium tracking-widest text-gray-500 uppercase max-lg:hidden">
+                  {quote.author}
+                </figcaption>
+                <div class="max-lg:hidden" />
+                <div class="px-2">
+                  <div class="max-w-2xl">
+                    <div
+                      class="mb-4 font-mono text-sm/6 font-medium tracking-widest text-gray-500 uppercase lg:hidden"
+                      aria-hidden="true"
+                    >
+                      {quote.author}
+                    </div>
+                    <blockquote class="font-semibold whitespace-pre-line">
+                      {quote.text}
+                    </blockquote>
+                    {quote.source && (
+                      <cite class="mt-4 block text-sm/6 text-gray-600 not-italic dark:text-gray-400">
+                        {quote.source}
+                      </cite>
+                    )}
+                    {quote.submittedBy && (
+                      <p class="mt-2 text-xs/5 text-gray-500 dark:text-gray-400">
+                        shared by{" "}
+                        {profileHref(quote.authorUsername) ? (
+                          <a
+                            href={profileHref(quote.authorUsername)!}
+                            class="font-medium text-gray-700 hover:text-sky-600 dark:text-gray-300 dark:hover:text-sky-400"
+                          >
+                            {quote.submittedBy}
+                          </a>
+                        ) : (
+                          quote.submittedBy
+                        )}
+                      </p>
+                    )}
+                    {quote.tags.length > 0 && (
+                      <div class="mt-4 flex flex-wrap gap-x-3 gap-y-1">
+                        {quote.tags.map((tag) => (
+                          <span
+                            title={categoryLabel(tag.category)}
+                            class="font-mono text-xs/5 text-gray-500 dark:text-gray-400"
+                          >
+                            #{tag.name}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <!-- Copy / Share read the quote from this figure (script below). -->
+                    <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs/5 text-gray-400 dark:text-gray-500">
+                      <button
+                        type="button"
+                        data-quote-copy
+                        aria-label={`Copy quote by ${quote.author}`}
+                        class="hover:text-sky-500 dark:hover:text-sky-400"
                       >
-                        {quote.author}
-                      </div>
-                      <blockquote class="font-semibold whitespace-pre-line">
-                        {quote.text}
-                      </blockquote>
-                      {quote.source && (
-                        <cite class="mt-4 block text-sm/6 text-gray-600 not-italic dark:text-gray-400">
-                          {quote.source}
-                        </cite>
-                      )}
-                      {quote.submittedBy && (
-                        <p class="mt-2 text-xs/5 text-gray-500 dark:text-gray-400">
-                          shared by{" "}
-                          {profileHref(quote.authorUsername) ? (
-                            <a href={profileHref(quote.authorUsername)!} class="font-medium text-gray-700 hover:text-sky-600 dark:text-gray-300 dark:hover:text-sky-400">
-                              {quote.submittedBy}
-                            </a>
-                          ) : (
-                            quote.submittedBy
-                          )}
-                        </p>
-                      )}
-                      {quote.tags.length > 0 && (
-                        <div class="mt-4 flex flex-wrap gap-x-3 gap-y-1">
-                          {quote.tags.map((tag) => (
-                            <span
-                              title={categoryLabel(tag.category)}
-                              class="font-mono text-xs/5 text-gray-500 dark:text-gray-400"
-                            >
-                              #{tag.name}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                      <!-- Copy / Share read the quote from this figure (script below). -->
-                      <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-xs/5 text-gray-400 dark:text-gray-500">
-                        <button
-                          type="button"
-                          data-quote-copy
-                          aria-label={`Copy quote by ${quote.author}`}
-                          class="hover:text-sky-500 dark:hover:text-sky-400"
-                        >
-                          copy
-                        </button>
-                        <button
-                          type="button"
-                          data-quote-share
-                          aria-label={`Share quote by ${quote.author}`}
-                          class="hover:text-sky-500 dark:hover:text-sky-400"
-                        >
-                          share
-                        </button>
-                        <a
-                          href={`#q-${quote.id}`}
-                          aria-label={`Link to quote by ${quote.author}`}
-                          class="hover:text-sky-500 dark:hover:text-sky-400"
-                        >
-                          link
-                        </a>
-                      </div>
+                        copy
+                      </button>
+                      <button
+                        type="button"
+                        data-quote-share
+                        aria-label={`Share quote by ${quote.author}`}
+                        class="hover:text-sky-500 dark:hover:text-sky-400"
+                      >
+                        share
+                      </button>
+                      <a
+                        href={`#q-${quote.id}`}
+                        aria-label={`Link to quote by ${quote.author}`}
+                        class="hover:text-sky-500 dark:hover:text-sky-400"
+                      >
+                        link
+                      </a>
                     </div>
                   </div>
-                </figure>
-              </div>
-            ))}
-          </div>
-        </>
-      ) : (
-        <div class="line-y mt-12 mb-16 sm:mb-46">
-          <p class="mx-2 text-sm/7 text-gray-600 dark:text-gray-400">
-            The first quotes are on the way. Meanwhile,{" "}
-            <a
-              href="/blog"
-              class="font-semibold text-sky-500 hover:text-sky-600 dark:text-sky-400"
-            >
-              the blog has plenty to read
-            </a>
-            .
-          </p>
+                </div>
+              </figure>
+            </div>
+          ))}
         </div>
-      )
-    }
+      </>
+    ) : (
+      <div class="line-y mt-12 mb-16 sm:mb-46">
+        <p class="mx-2 text-sm/7 text-gray-600 dark:text-gray-400">
+          The first quotes are on the way. Meanwhile,{" "}
+          <a
+            href="/blog"
+            class="font-semibold text-sky-500 hover:text-sky-600 dark:text-sky-400"
+          >
+            the blog has plenty to read
+          </a>
+          .
+        </p>
+      </div>
+    )}
   </div>
 </PublicLayout>
 
@@ -238,14 +237,17 @@ const chipClass =
     return { text: line, url, title: `Quote by ${author}` };
   };
   const flash = (btn: HTMLElement, label: string) => {
-    const before = btn.dataset.label ?? (btn.dataset.label = btn.textContent!.trim());
+    const before =
+      btn.dataset.label ?? (btn.dataset.label = btn.textContent!.trim());
     btn.textContent = label;
     setTimeout(() => (btn.textContent = before), 1800);
   };
   if (!(window as unknown as { __quoteActions?: boolean }).__quoteActions) {
     (window as unknown as { __quoteActions?: boolean }).__quoteActions = true;
     document.addEventListener("click", async (e) => {
-      const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-quote-copy], [data-quote-share]");
+      const btn = (e.target as HTMLElement).closest<HTMLElement>(
+        "[data-quote-copy], [data-quote-share]",
+      );
       if (!btn) return;
       const q = quoteOf(btn);
       if (btn.hasAttribute("data-quote-share") && navigator.share) {

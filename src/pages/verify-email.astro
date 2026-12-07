@@ -87,59 +87,51 @@ if (!MARC_API_URL) {
 
       <div class="frame mt-8">
         <div class="frame-inner p-6 sm:p-8">
-          {
-            success ? (
-              <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-500/10">
-                <Check
-                  className="h-6 w-6 text-emerald-600 dark:text-emerald-400"
-                  aria-hidden="true"
-                />
-              </div>
-            ) : showForm ? (
-              <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-sky-100 dark:bg-sky-500/10">
-                <Mail
-                  className="h-6 w-6 text-sky-600 dark:text-sky-400"
-                  aria-hidden="true"
-                />
-              </div>
-            ) : (
-              <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-500/10">
-                <X
-                  className="h-6 w-6 text-red-600 dark:text-red-400"
-                  aria-hidden="true"
-                />
-              </div>
-            )
-          }
+          {success ? (
+            <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-500/10">
+              <Check
+                className="h-6 w-6 text-emerald-600 dark:text-emerald-400"
+                aria-hidden="true"
+              />
+            </div>
+          ) : showForm ? (
+            <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-sky-100 dark:bg-sky-500/10">
+              <Mail
+                className="h-6 w-6 text-sky-600 dark:text-sky-400"
+                aria-hidden="true"
+              />
+            </div>
+          ) : (
+            <div class="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-red-100 dark:bg-red-500/10">
+              <X
+                className="h-6 w-6 text-red-600 dark:text-red-400"
+                aria-hidden="true"
+              />
+            </div>
+          )}
 
-          <h1
-            class="text-xl font-medium tracking-tight text-gray-950 dark:text-white"
-          >
-            {
-              success
-                ? "Email disahkan"
-                : showForm
-                  ? "Pengesahan email"
-                  : "Pengesahan gagal"
-            }
+          <h1 class="text-xl font-medium tracking-tight text-gray-950 dark:text-white">
+            {success
+              ? "Email disahkan"
+              : showForm
+                ? "Pengesahan email"
+                : "Pengesahan gagal"}
           </h1>
           <p class="mt-2 text-sm/6 text-gray-600 dark:text-gray-400">
             {message}
           </p>
 
-          {
-            showForm && (
-              <form method="post" action="/verify-email" class="mt-6">
-                <input type="hidden" name="token" value={token ?? ""} />
-                <button
-                  type="submit"
-                  class="btn-pill btn-pill-primary w-full justify-center"
-                >
-                  Sahkan email
-                </button>
-              </form>
-            )
-          }
+          {showForm && (
+            <form method="post" action="/verify-email" class="mt-6">
+              <input type="hidden" name="token" value={token ?? ""} />
+              <button
+                type="submit"
+                class="btn-pill btn-pill-primary w-full justify-center"
+              >
+                Sahkan email
+              </button>
+            </form>
+          )}
 
           <a
             href="/"

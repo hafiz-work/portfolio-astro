@@ -7,12 +7,19 @@ import { BlogPostsTable } from "../../../components/admin/blog/BlogPostsTable";
 
 <PrivateLayout title="Manage Blog Posts">
   <div class="space-y-6">
-  <AdminPageHeader title="Blog Posts" description="Write, publish, and maintain blog content.">
-      <a slot="actions" href="/admin/blog/new" class="admin-btn admin-btn-primary">
+    <AdminPageHeader
+      title="Blog Posts"
+      description="Write, publish, and maintain blog content."
+    >
+      <a
+        slot="actions"
+        href="/admin/blog/new"
+        class="admin-btn admin-btn-primary"
+      >
         <Plus className="w-4 h-4" />
         New Post
       </a>
-  </AdminPageHeader>
+    </AdminPageHeader>
 
     <BlogPostsTable client:only="react" />
   </div>

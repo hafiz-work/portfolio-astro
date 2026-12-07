@@ -55,9 +55,7 @@ const fromMet = data?.source === MET_SOURCE;
   <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
     <BackLink />
     <div class="line-y">
-      <h1
-        class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl"
-      >
+      <h1 class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl">
         <TechHeading
           text="Ramalan Cuaca"
           fontSize={96}
@@ -78,8 +76,9 @@ const fromMet = data?.source === MET_SOURCE;
         <label
           for="lokasi"
           class="text-sm font-medium text-gray-950 dark:text-white"
-          >Lokasi</label
         >
+          Lokasi
+        </label>
         <Combobox
           id="lokasi"
           name="lokasi"
@@ -91,134 +90,132 @@ const fromMet = data?.source === MET_SOURCE;
           options={options}
         />
         <noscript>
-          <button type="submit" class="btn-pill btn-pill-primary">Tukar</button>
+          <button type="submit" class="btn-pill btn-pill-primary">
+            Tukar
+          </button>
         </noscript>
       </form>
     </div>
 
-    {
-      warnings.length > 0 && (
-        <div class="line-y mt-6">
-          <Alert
-            variant="warning"
-            title={`${warnings.length} amaran cuaca aktif di Malaysia`}
-            class="mx-2"
-          >
-            <p>
-              Semak sama ada ia meliputi kawasan anda di{" "}
-              <a href="/amaran-cuaca">Amaran Cuaca</a>.
-            </p>
-          </Alert>
-        </div>
-      )
-    }
+    {warnings.length > 0 && (
+      <div class="line-y mt-6">
+        <Alert
+          variant="warning"
+          title={`${warnings.length} amaran cuaca aktif di Malaysia`}
+          class="mx-2"
+        >
+          <p>
+            Semak sama ada ia meliputi kawasan anda di{" "}
+            <a href="/amaran-cuaca">Amaran Cuaca</a>.
+          </p>
+        </Alert>
+      </div>
+    )}
 
-    {
-      days.length ? (
-        <>
-          <div class="line-y mt-10">
-            <ul class="grid grid-cols-1 gap-px bg-gray-950/5 sm:grid-cols-2 lg:grid-cols-3 dark:bg-white/10">
-              {days.map((d) => (
-                <li class="flex flex-col gap-3 bg-white px-4 py-5 sm:px-6 dark:bg-gray-950">
-                  <div class="flex items-baseline justify-between gap-3">
-                    <p class="font-medium text-gray-950 dark:text-white">
-                      {dayName(d.date)}
-                    </p>
-                    <p class="font-mono text-xs tracking-widest text-gray-500 tabular-nums dark:text-gray-400">
-                      {isoToDmy(d.date)}
-                    </p>
-                  </div>
-                  <div>
-                    <p class="text-xl/7 font-medium tracking-tight text-gray-950 dark:text-white">
-                      {d.summary}
-                    </p>
-                    {d.when && (
-                      <p class="text-sm text-gray-600 dark:text-gray-400">
-                        {d.when}
-                      </p>
-                    )}
-                  </div>
-                  {(d.morning || d.afternoon || d.night) && (
-                    <dl class="grid grid-cols-3 gap-2 text-xs/5">
-                      {[
-                        ["Pagi", d.morning],
-                        ["Petang", d.afternoon],
-                        ["Malam", d.night],
-                      ].map(([t, v]) => (
-                        <div>
-                          <dt class="font-mono tracking-widest text-gray-500 uppercase dark:text-gray-400">
-                            {t}
-                          </dt>
-                          <dd class="text-gray-700 dark:text-gray-300">
-                            {v ?? "-"}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  )}
-                  <p class="mt-auto text-2xl font-medium tracking-tight text-gray-950 tabular-nums dark:text-white">
-                    {d.min}°{" "}
-                    <span class="text-gray-400 dark:text-gray-500">-</span>{" "}
-                    {d.max}°C
-                  </p>
-                </li>
-              ))}
-              <GridFillers count={days.length} />
-            </ul>
-          </div>
-          <div class="line-y mt-6">
-            <p class="mx-2 max-w-3xl text-xs/5 text-gray-500 dark:text-gray-400">
-              Sumber:{" "}
-              {fromMet ? (
-                <>
-                  <a
-                    href="https://www.met.gov.my"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="link"
-                  >
-                    MET Malaysia
-                  </a>{" "}
-                  melalui data.gov.my
-                </>
-              ) : (
-                <>
-                  <a
-                    href="https://open-meteo.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="link"
-                  >
-                    Open-Meteo
-                  </a>{" "}
-                  (CC BY 4.0) - MET Malaysia tak dapat dicapai, jadi ini
-                  anggaran model cuaca global, bukan ramalan rasmi
-                </>
-              )}
-              {data?.stale &&
-                " · data simpanan - semua sumber tak dapat dicapai sekarang"}
-              .
-            </p>
-          </div>
-        </>
-      ) : (
+    {days.length ? (
+      <>
         <div class="line-y mt-10">
-          <p class="mx-2 text-sm/7 text-gray-600 dark:text-gray-400">
-            Ramalan cuaca tak dapat diambil sekarang. Cuba lagi sebentar, atau
-            semak terus di{" "}
-            <a
-              href="https://www.met.gov.my"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="font-semibold text-sky-600 hover:underline dark:text-sky-400"
-            >
-              laman MET Malaysia
-            </a>
+          <ul class="grid grid-cols-1 gap-px bg-gray-950/5 sm:grid-cols-2 lg:grid-cols-3 dark:bg-white/10">
+            {days.map((d) => (
+              <li class="flex flex-col gap-3 bg-white px-4 py-5 sm:px-6 dark:bg-gray-950">
+                <div class="flex items-baseline justify-between gap-3">
+                  <p class="font-medium text-gray-950 dark:text-white">
+                    {dayName(d.date)}
+                  </p>
+                  <p class="font-mono text-xs tracking-widest text-gray-500 tabular-nums dark:text-gray-400">
+                    {isoToDmy(d.date)}
+                  </p>
+                </div>
+                <div>
+                  <p class="text-xl/7 font-medium tracking-tight text-gray-950 dark:text-white">
+                    {d.summary}
+                  </p>
+                  {d.when && (
+                    <p class="text-sm text-gray-600 dark:text-gray-400">
+                      {d.when}
+                    </p>
+                  )}
+                </div>
+                {(d.morning || d.afternoon || d.night) && (
+                  <dl class="grid grid-cols-3 gap-2 text-xs/5">
+                    {[
+                      ["Pagi", d.morning],
+                      ["Petang", d.afternoon],
+                      ["Malam", d.night],
+                    ].map(([t, v]) => (
+                      <div>
+                        <dt class="font-mono tracking-widest text-gray-500 uppercase dark:text-gray-400">
+                          {t}
+                        </dt>
+                        <dd class="text-gray-700 dark:text-gray-300">
+                          {v ?? "-"}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                <p class="mt-auto text-2xl font-medium tracking-tight text-gray-950 tabular-nums dark:text-white">
+                  {d.min}°{" "}
+                  <span class="text-gray-400 dark:text-gray-500">-</span>{" "}
+                  {d.max}°C
+                </p>
+              </li>
+            ))}
+            <GridFillers count={days.length} />
+          </ul>
+        </div>
+        <div class="line-y mt-6">
+          <p class="mx-2 max-w-3xl text-xs/5 text-gray-500 dark:text-gray-400">
+            Sumber:{" "}
+            {fromMet ? (
+              <>
+                <a
+                  href="https://www.met.gov.my"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="link"
+                >
+                  MET Malaysia
+                </a>{" "}
+                melalui data.gov.my
+              </>
+            ) : (
+              <>
+                <a
+                  href="https://open-meteo.com"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="link"
+                >
+                  Open-Meteo
+                </a>{" "}
+                (CC BY 4.0) - MET Malaysia tak dapat dicapai, jadi ini anggaran
+                model cuaca global, bukan ramalan rasmi
+              </>
+            )}
+            {data?.stale &&
+              " · data simpanan - semua sumber tak dapat dicapai sekarang"}
             .
           </p>
         </div>
-      )
-    }
+      </>
+    ) : (
+      <div class="line-y mt-10">
+        <p class="mx-2 text-sm/7 text-gray-600 dark:text-gray-400">
+          Ramalan cuaca tak dapat diambil sekarang. Cuba lagi sebentar, atau
+          semak terus di{" "}
+          <a
+            href="https://www.met.gov.my"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-semibold text-sky-600 hover:underline dark:text-sky-400"
+          >
+            laman MET Malaysia
+          </a>
+          .
+        </p>
+      </div>
+    )}
 
     <div class="line-y mt-6">
       <Disclaimer

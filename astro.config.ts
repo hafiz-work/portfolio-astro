@@ -55,7 +55,8 @@ const CSP_DIRECTIVES = [
   "worker-src 'self' blob:",
   // cloudflareinsights.com: Web Analytics beacon POST. basemaps.cartocdn.com: map tiles.
   // api.waktusolat.app: /waktu-solat GPS -> zone. jogruber.de: contact-section GitHub card.
-  "connect-src 'self' https://api.hafizbahtiar.com https://api.waktusolat.app https://cloudflareinsights.com https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://github-contributions-api.jogruber.de",
+  // tiles.openfreemap.org: the rail/bus map's world tiles, glyphs and sprites; s3.amazonaws.com: its AWS terrain tiles.
+  "connect-src 'self' https://api.hafizbahtiar.com https://api.waktusolat.app https://cloudflareinsights.com https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://github-contributions-api.jogruber.de https://tiles.openfreemap.org https://s3.amazonaws.com",
 ] as const;
 // Prerendered responses are static assets, so their header comes from _headers: copy the policy
 // Astro wrote into the page's <meta> (frame-ancestors only works as a header).
@@ -86,6 +87,9 @@ export default defineConfig({
   // Canonical origin - powers Astro.site for <link rel="canonical"> and OG URLs.
   site: SITE,
   output: 'server',
+  // No markdown content in the repo. Turning Shiki off stops Astro's CSP warning;
+  // it fires on the config alone, ignoring that style-src already allows inline styles.
+  markdown: { syntaxHighlight: false },
   // Image passthrough - MUST be set explicitly. @astrojs/cloudflare v13's
   // default (when `imageService` is unset) is 'cloudflare-binding', which sends
   // every runtime /_image request through the Cloudflare Images binding

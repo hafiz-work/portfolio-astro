@@ -12,6 +12,7 @@ import React, {
   useState,
   type ReactNode,
 } from "react";
+import { focusOnContainer } from "@/lib/map-focus";
 import * as MapLibreGL from "maplibre-gl";
 import type { PopupOptions, MarkerOptions } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -247,7 +248,7 @@ const Map = forwardRef<MapRef, MapProps>(function Map(
       setInitFailed(true);
       return;
     }
-    map.getCanvas().removeAttribute("tabindex");
+    focusOnContainer(map);
 
     const styleDataHandler = () => {
       if (!map.isStyleLoaded()) return;

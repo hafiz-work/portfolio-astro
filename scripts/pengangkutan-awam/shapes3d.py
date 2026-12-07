@@ -40,6 +40,7 @@ import io
 import json
 import math
 import pathlib
+import time
 import sys
 import urllib.parse
 import urllib.request
@@ -48,6 +49,10 @@ from collections import defaultdict
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "public/data/pengangkutan-awam" / "rel3d.json"
+# The raw OSM ways, cached on disk. Overpass is at capacity often enough that a build which depends
+# on it being up is a build that fails at random; the cache makes a run reproducible after the first
+# success. It is ~5 MB and holds OSM data, so it carries the ODbL attribution in its own file.
+OSM_CACHE = ROOT / ".cache" / "kl-rail-osm.json"
 
 API = "https://api.data.gov.my/gtfs-static/"
 RAIL = "prasarana?category=rapid-rail-kl"
@@ -71,10 +76,10 @@ HEADWAY_SPLIT = 120     # a headway below this is a single trip, not a frequency
 # tunnel ranges, matched by proximity. Names differ between the two, so this is by route, not name.
 OVERPASS_MIRRORS = [
     "https://overpass-api.de/api/interpreter",
-    "https://overpass.private.coffee/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
 ]
-OVERPASS_TIMEOUT = 180
+OVERPASS_TIMEOUT = 120
 OSM_BBOX = (2.90, 101.30, 3.50, 102.00)   # south, west, north, east
 
 
@@ -132,6 +137,40 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 # --------------------------------------------------------------------------- OSM
 
+def osm_from_cache() -> list[dict] | None:
+    """The OSM ways from a previous successful run, or None.
+
+    A cached copy is preferred over no heights but never over fresh ones: the caller tries Overpass
+    first. OSM rail geometry changes on the order of months, so a cache a few weeks old is reliable.
+    """
+    if not OSM_CACHE.exists():
+        return None
+    try:
+        payload = json.loads(OSM_CACHE.read_text())
+    except (OSError, ValueError):
+        return None
+    ways = payload.get("ways") or []
+    if not ways:
+        return None
+    age_days = (time.time() - payload.get("fetched", 0)) / 86400
+    print(f"  osm: {len(ways)} ways from cache ({age_days:.0f} days old)")
+    return ways
+
+
+def osm_to_cache(ways: list[dict]) -> None:
+    """Store the raw ways so the next run does not depend on Overpass being up."""
+    try:
+        OSM_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        OSM_CACHE.write_text(
+            json.dumps(
+                {"fetched": time.time(), "attribution": "© OpenStreetMap contributors (ODbL)", "ways": ways},
+                separators=(",", ":"),
+            )
+        )
+    except OSError as exc:
+        print(f"  osm: could not write the cache ({exc})")
+
+
 def osm_via_overpass() -> list[dict] | None:
     """Rail ways with a height hint, or None when every mirror is unreachable.
 
@@ -148,8 +187,15 @@ def osm_via_overpass() -> list[dict] | None:
     for url in OVERPASS_MIRRORS:
         try:
             body = urllib.parse.urlencode({"data": query}).encode()
+            # Overpass answers 406 to a request with no Accept header, and blocks bare client
+            # strings, so both are set explicitly. This was the reason every mirror looked dead.
             req = urllib.request.Request(
-                url, data=body, headers={"User-Agent": "portfolio-shapes3d/1.0"}
+                url,
+                data=body,
+                headers={
+                    "User-Agent": "portfolio-astro/1.0 (Klang Valley transit map)",
+                    "Accept": "application/json",
+                },
             )
             with urllib.request.urlopen(req, timeout=OVERPASS_TIMEOUT + 30) as res:
                 payload = json.loads(res.read())
@@ -169,7 +215,8 @@ def osm_via_overpass() -> list[dict] | None:
                 return ways
             print(f"  osm: {url.split('/')[2]} answered with no ways, trying next")
         except Exception as exc:                      # noqa: BLE001 - any failure means "try the next"
-            print(f"  osm: {url.split('/')[2]} failed ({type(exc).__name__}), trying next")
+            detail = str(exc)[:80] or type(exc).__name__
+            print(f"  osm: {url.split('/')[2]} failed ({detail}), trying next")
     return None
 
 
@@ -309,7 +356,106 @@ def build_direction(
     if run_start is not None and dist[-1] - run_start > 40:
         tunnels.append([round(run_start, 1), round(dist[-1], 1)])
 
+    # OSM splits a tunnel into a separate way at every change: a station box, a cross-passage, a
+    # change of layer tag. One physical tunnel therefore arrives as a dozen short ranges with gaps of
+    # a few metres between them. Joining anything separated by under 150 m turns that back into the
+    # single tunnel a rider experiences.
+    merged: list[list[float]] = []
+    for start, end in tunnels:
+        if merged and start - merged[-1][1] < 150:
+            merged[-1][1] = end
+        else:
+            merged.append([start, end])
+    tunnels = merged
+
     return {"path": path, "dist": dist, "stopAlong": stop_along, "tunnels": tunnels}
+
+
+# Drawn deck height per line, metres: one height a line, so the track never steps between "grade" and
+# "viaduct" (OSM tags station and platform ways differently from the deck between them, which made
+# every station a bump). Only these three lines tunnel; everything else is elevated end to end.
+DECK = {"AG": 8, "PH": 8, "KJ": 11, "KGL": 14, "PYL": 15, "MR": 10, "BRT": 9, "SA": 12}
+TUNNEL_DEPTH = {"KJ": -20.0, "KGL": -28.0, "PYL": -28.0}  # default underground station depth
+# Largest gap between OSM tunnel runs still one tunnel, metres. PYL's OSM runs break for ~2 km near
+# Titiwangsa; KJ's elevated Pasar Seni stretch sits only ~2 km from its tunnel, so it needs less.
+TUNNEL_JOIN = {"KJ": 1200, "KGL": 2500, "PYL": 2500}
+# Publicly reported platform depths; every other underground depth is the line default (an estimate).
+MEASURED_DEPTH = {("KGL", "Tun Razak Exchange"): -45.0, ("PYL", "Ampang Park"): -39.0, ("KJ", "Masjid Jamek"): -18.0}
+RAMP = 250.0          # portal ramp length, metres each side of the portal
+MIN_TUNNEL = 300.0    # shorter OSM tunnel runs are underpasses, not the line's tunnel
+
+
+def smoothstep(t: float) -> float:
+    t = min(1.0, max(0.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def tidy_profile(line: str, geom: dict, stop_names: list[str]) -> None:
+    """Replace the per-point OSM heights with one deck height and at most one tunnel, in place.
+
+    The OSM classification is kept only for where the tunnel is; its height flicker is dropped.
+    """
+    deck = float(DECK.get(line, H_VIADUCT))
+    # Join runs split by station boxes and cross-passages (TUNNEL_JOIN), then keep the longest:
+    # the line's one real tunnel. Other OSM tunnel runs (underpasses, covered cuttings) are dropped.
+    joined: list[list[float]] = []
+    for a, b in geom["tunnels"] if line in TUNNEL_DEPTH else []:
+        if joined and a - joined[-1][1] < TUNNEL_JOIN.get(line, 1200):
+            joined[-1][1] = b
+        else:
+            joined.append([a, b])
+    joined = [r for r in joined if r[1] - r[0] >= MIN_TUNNEL]
+    tunnel = max(joined, key=lambda r: r[1] - r[0]) if joined else None
+    geom["tunnels"] = [tunnel] if tunnel else []
+
+    # Densify around the portals so a ramp is drawn as a ramp, not a step between two far points.
+    if tunnel:
+        zones = [(tunnel[0] - RAMP, tunnel[0] + RAMP), (tunnel[1] - RAMP, tunnel[1] + RAMP)]
+        path, dist = [geom["path"][0]], [geom["dist"][0]]
+        for i in range(1, len(geom["dist"])):
+            a, b = geom["dist"][i - 1], geom["dist"][i]
+            if b > a and any(a < z1 and b > z0 for z0, z1 in zones):
+                n = int((b - a) // 20)
+                for k in range(1, n + 1):
+                    t = k * 20 / (b - a)
+                    if t >= 1:
+                        break
+                    pa, pb = geom["path"][i - 1], geom["path"][i]
+                    path.append([round(pa[0] + (pb[0] - pa[0]) * t, 1), 0, round(pa[2] + (pb[2] - pa[2]) * t, 1)])
+                    dist.append(round(a + (b - a) * t, 1))
+            path.append(geom["path"][i])
+            dist.append(b)
+        geom["path"], geom["dist"] = path, dist
+
+    # Depth inside the tunnel: linear between underground stations, flat beyond the first/last one.
+    default = TUNNEL_DEPTH.get(line, H_TUNNEL_DEEP)
+    marks = [
+        (along, MEASURED_DEPTH.get((line, name), default))
+        for along, name in zip(geom["stopAlong"], stop_names)
+        if tunnel and tunnel[0] <= along <= tunnel[1]
+    ]
+
+    def depth(a: float) -> float:
+        if not marks:
+            return default
+        if a <= marks[0][0]:
+            return marks[0][1]
+        for (a0, d0), (a1, d1) in zip(marks, marks[1:]):
+            if a <= a1:
+                return d0 + (d1 - d0) * (a - a0) / ((a1 - a0) or 1)
+        return marks[-1][1]
+
+    for p, a in zip(geom["path"], geom["dist"]):
+        if not tunnel or a <= tunnel[0] - RAMP or a >= tunnel[1] + RAMP:
+            y = deck
+        elif a < tunnel[0]:
+            y = deck * (1 - smoothstep((a - (tunnel[0] - RAMP)) / RAMP))
+        elif a > tunnel[1]:
+            y = deck * smoothstep((a - tunnel[1]) / RAMP)
+        else:
+            # Into the depth over the first/last RAMP metres inside the portal.
+            y = depth(a) * min(smoothstep((a - tunnel[0]) / RAMP), smoothstep((tunnel[1] - a) / RAMP))
+        p[1] = round(y, 1)
 
 
 def merge_stops(seq: list[str], stops_by_id: dict[str, dict]) -> list[dict]:
@@ -378,9 +524,28 @@ def main() -> int:
         freq[r["trip_id"]].append(r)
 
     # ---- OSM
+    # A build must never replace real heights with estimates just because a third party is down.
+    # Overpass is intermittent; when it fails this run, the previous file is left exactly as it is
+    # rather than being overwritten with estimates. That keeps a good dataset good across retries.
     ways: list[dict] = []
     if not args.no_osm:
+        # Fresh data first, cache second, previous output third. A cache is better than estimates,
+        # and the previous output is better than overwriting good heights with estimates - Overpass
+        # is at capacity often enough that a build depending on it being up fails at random.
         ways = (osm_via_pbf(args.pbf) if args.pbf else osm_via_overpass()) or []
+        if ways and not args.pbf:
+            osm_to_cache(ways)
+        if not ways:
+            ways = osm_from_cache() or []
+        if not ways and OUT.exists():
+            try:
+                previous = json.loads(OUT.read_text())
+            except (OSError, ValueError):
+                previous = None
+            if previous and previous.get("heightsFrom") == "osm":
+                print("  osm: no fresh data and no cache - the existing file already has OSM")
+                print("       heights, so it is left untouched rather than downgraded")
+                return 0
         if not ways:
             print("  osm: unavailable, heights will be estimated")
 
@@ -414,6 +579,7 @@ def main() -> int:
 
             classes = classify_points(shape_points, ways)
             geom = build_direction(shape_points, stop_latlon, classes)
+            tidy_profile(route_id, geom, [stops_by_id[sid]["name"] for sid in seq])
 
             # timetable: one entry per service, built from a representative trip per service
             services = {}

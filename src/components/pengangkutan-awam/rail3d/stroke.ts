@@ -21,7 +21,19 @@ export type StrokeOptions = {
   isCasing: boolean;
   /** Lifted off the deck so it does not z-fight with it. */
   lift?: number;
+  /**
+   * Multiplier applied to negative y (underground). A 45 m tunnel drawn at true depth is invisible at
+   * valley scale, so it is exaggerated - exactly as the 3D live map does. 1 disables it.
+   */
+  depthScale?: number;
+  /** Dashed: a second line running on track another line already draws. */
+  dashed?: boolean;
 };
+
+/** Apply the depth exaggeration to one y. Positive heights are left alone. */
+export function exaggerateY(y: number, depthScale = 1): number {
+  return y >= 0 ? y : y * depthScale;
+}
 
 /**
  * One line along a path.
@@ -37,7 +49,10 @@ export function strokeFromPoints(
   if (points.length < 2) return null;
   const flat: number[] = [];
   const lift = opts.lift ?? 6;
-  for (const p of points) flat.push(p.x, Math.max(p.y, 0) + lift, p.z);
+  const depthScale = opts.depthScale ?? 1;
+  // The real y is kept, including negative. Flattening it here is what made every line look like it
+  // ran at ground level: a tunnel at -12 m was drawn at +6 m, the same as a viaduct.
+  for (const p of points) flat.push(p.x, exaggerateY(p.y, depthScale) + lift, p.z);
   return stroke(flat, colour, opts);
 }
 
@@ -61,6 +76,9 @@ export function stroke(
     // map stops reading as 3D.
     depthTest: true,
     worldUnits: false,
+    dashed: opts.dashed ?? false,
+    dashSize: 90, // metres along the track
+    gapSize: 90,
   });
   // A LineMaterial draws in pixels, so it needs the pixel size of the viewport. Callers must update
   // this on resize or every line goes soft and the wrong width.

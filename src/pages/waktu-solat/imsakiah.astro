@@ -57,9 +57,7 @@ const daysLeft = data
   <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
     <BackLink href={`/waktu-solat?zone=${zone.code}`} label="Waktu Solat" />
     <div class="line-y">
-      <h1
-        class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl"
-      >
+      <h1 class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl">
         <TechHeading
           text="Imsakiah"
           fontSize={96}
@@ -83,17 +81,18 @@ const daysLeft = data
         </p>
         <ul>
           <li>
-            <strong>Imsak</strong> - waktu berjaga-jaga{
-              gap
-                ? `, ${gap} minit sebelum Subuh dalam jadual JAKIM`
-                : " sebelum Subuh"
-            }. Ia peringatan untuk menghabiskan sahur dan bersiap untuk
-            berpuasa.
+            <strong>Imsak</strong> - waktu berjaga-jaga
+            {gap
+              ? `, ${gap} minit sebelum Subuh dalam jadual JAKIM`
+              : " sebelum Subuh"}
+            . Ia peringatan untuk menghabiskan sahur dan bersiap untuk berpuasa.
           </li>
           <li>
             <strong>Subuh</strong> - puasa bermula apabila masuk waktu Subuh.
           </li>
-          <li><strong>Maghrib</strong> - waktu berbuka puasa.</li>
+          <li>
+            <strong>Maghrib</strong> - waktu berbuka puasa.
+          </li>
         </ul>
         <p>
           Untuk soalan hukum berkaitan puasa, rujuk pejabat agama Islam negeri
@@ -104,7 +103,9 @@ const daysLeft = data
 
     <div class="line-y mt-10">
       <form method="get" class="mx-2 flex flex-wrap items-center gap-3">
-        <label for="zone" class="text-sm/6 font-medium">Zon</label>
+        <label for="zone" class="text-sm/6 font-medium">
+          Zon
+        </label>
         <Combobox
           id="zone"
           name="zone"
@@ -121,140 +122,135 @@ const daysLeft = data
             group: z.negeri,
           }))}
         />
-        {
-          hYear !== defaultYear && (
-            <input type="hidden" name="h" value={hYear} />
-          )
-        }
+        {hYear !== defaultYear && (
+          <input type="hidden" name="h" value={hYear} />
+        )}
         <noscript>
-          <button type="submit" class="btn-pill btn-pill-primary">Tukar</button>
+          <button type="submit" class="btn-pill btn-pill-primary">
+            Tukar
+          </button>
         </noscript>
         <a
           href={`/waktu-solat?zone=${zone.code}`}
-          class="btn-pill btn-pill-ghost sm:ml-auto">Waktu Solat hari ini</a
+          class="btn-pill btn-pill-ghost sm:ml-auto"
         >
+          Waktu Solat hari ini
+        </a>
       </form>
     </div>
 
-    {
-      data && (
-        <div class="line-y mt-6">
-          <p class="mx-2 font-mono text-sm/6 tracking-widest text-gray-500 uppercase">
-            {isoToDmy(data.start)} -{" "}
-            {isoToDmy(
-              new Date(Date.parse(data.syawal) - 86_400_000)
-                .toISOString()
-                .slice(0, 10),
-            )}
-            {data.estimated && " · anggaran"}
-            {daysLeft !== null && daysLeft > 0 && ` · ${daysLeft} hari lagi`}
-          </p>
-        </div>
-      )
-    }
+    {data && (
+      <div class="line-y mt-6">
+        <p class="mx-2 font-mono text-sm/6 tracking-widest text-gray-500 uppercase">
+          {isoToDmy(data.start)} -{" "}
+          {isoToDmy(
+            new Date(Date.parse(data.syawal) - 86_400_000)
+              .toISOString()
+              .slice(0, 10),
+          )}
+          {data.estimated && " · anggaran"}
+          {daysLeft !== null && daysLeft > 0 && ` · ${daysLeft} hari lagi`}
+        </p>
+      </div>
+    )}
 
-    {
-      rows.length > 0 ? (
-        <section
-          id="imsakiah"
-          data-title={title}
-          data-zone={`${zone.code} · ${zone.daerah}, ${zone.negeri}`}
-          data-footer={`Imsak dan Maghrib (berbuka) ditebalkan. Sumber: ${data!.source} · hafizbahtiar.com/waktu-solat/imsakiah`}
-        >
-          <div class="line-y mt-6">
-            <div class="mx-2 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p class="eyebrow">{zone.code}</p>
-                <h2 class="mt-1 text-2xl font-medium tracking-tight">
-                  {zone.daerah}
-                </h2>
-              </div>
-              <button
-                type="button"
-                id="imsakiah-print"
-                class="btn-pill btn-pill-ghost"
-              >
-                Cetak jadual
-              </button>
-            </div>
-          </div>
-          <div class="line-y mt-4 overflow-x-auto">
-            <table class="w-full min-w-xl text-left text-sm/6 tabular-nums">
-              <thead class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
-                <tr class="border-b border-gray-950/5 dark:border-white/10">
-                  <th class="px-2 py-2 font-medium">Ramadan</th>
-                  <th class="px-2 py-2 font-medium">Tarikh</th>
-                  <th
-                    data-key
-                    class="px-2 py-2 font-medium text-sky-600 dark:text-sky-400"
-                  >
-                    Imsak
-                  </th>
-                  <th class="px-2 py-2 font-medium">Subuh</th>
-                  <th class="px-2 py-2 font-medium">Syuruk</th>
-                  <th class="px-2 py-2 font-medium">Zohor</th>
-                  <th class="px-2 py-2 font-medium">Asar</th>
-                  <th
-                    data-key
-                    class="px-2 py-2 font-medium text-sky-600 dark:text-sky-400"
-                  >
-                    Maghrib
-                  </th>
-                  <th class="px-2 py-2 font-medium">Isyak</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr
-                    data-today={r.date === today ? "" : undefined}
-                    aria-current={r.date === today ? "date" : undefined}
-                    class="border-b border-gray-950/5 data-today:bg-sky-500/5 dark:border-white/10 dark:data-today:bg-sky-400/10"
-                  >
-                    <td class="px-2 py-1.5 font-medium">{r.ramadanDay}</td>
-                    <td class="px-2 py-1.5 whitespace-nowrap">
-                      {isoToDmy(r.date)}{" "}
-                      <span class="text-gray-500">{r.weekday}</span>
-                    </td>
-                    <td data-key class="px-2 py-1.5 font-semibold">
-                      {hhmm(r.imsak)}
-                    </td>
-                    <td class="px-2 py-1.5">{hhmm(r.fajr)}</td>
-                    <td class="px-2 py-1.5 text-gray-500">{hhmm(r.syuruk)}</td>
-                    <td class="px-2 py-1.5">{hhmm(r.dhuhr)}</td>
-                    <td class="px-2 py-1.5">{hhmm(r.asr)}</td>
-                    <td data-key class="px-2 py-1.5 font-semibold">
-                      {hhmm(r.maghrib)}
-                    </td>
-                    <td class="px-2 py-1.5">{hhmm(r.isha)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div class="line-y mt-4">
-            <p class="mx-2 text-xs/5 text-gray-500 dark:text-gray-400">
-              Imsak: waktu berhenti makan sahur. Maghrib: waktu berbuka. Sumber:{" "}
-              {data!.source}
-              {data!.stale && " (data simpanan)"}.
-            </p>
-          </div>
-        </section>
-      ) : (
+    {rows.length > 0 ? (
+      <section
+        id="imsakiah"
+        data-title={title}
+        data-zone={`${zone.code} · ${zone.daerah}, ${zone.negeri}`}
+        data-footer={`Imsak dan Maghrib (berbuka) ditebalkan. Sumber: ${data!.source} · hafizbahtiar.com/waktu-solat/imsakiah`}
+      >
         <div class="line-y mt-6">
-          <p class="mx-2 max-w-3xl text-sm/7 text-gray-600 dark:text-gray-400">
-            {data
-              ? `JAKIM belum menerbitkan waktu solat bagi Ramadan ${hYear}H. Jadual akan dipaparkan di sini secara automatik sebaik sahaja ia diterbitkan (biasanya hujung tahun sebelumnya).`
-              : "Jadual tidak dapat diambil sekarang. Cuba lagi sebentar."}{" "}
-            <a
-              href={`?zone=${zone.code}&h=${hYear - 1}`}
-              class="link"
+          <div class="mx-2 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p class="eyebrow">{zone.code}</p>
+              <h2 class="mt-1 text-2xl font-medium tracking-tight">
+                {zone.daerah}
+              </h2>
+            </div>
+            <button
+              type="button"
+              id="imsakiah-print"
+              class="btn-pill btn-pill-ghost"
             >
-              Lihat Ramadan {hYear - 1}H
-            </a>
+              Cetak jadual
+            </button>
+          </div>
+        </div>
+        <div class="line-y mt-4 overflow-x-auto">
+          <table class="w-full min-w-xl text-left text-sm/6 tabular-nums">
+            <thead class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
+              <tr class="border-b border-gray-950/5 dark:border-white/10">
+                <th class="px-2 py-2 font-medium">Ramadan</th>
+                <th class="px-2 py-2 font-medium">Tarikh</th>
+                <th
+                  data-key
+                  class="px-2 py-2 font-medium text-sky-600 dark:text-sky-400"
+                >
+                  Imsak
+                </th>
+                <th class="px-2 py-2 font-medium">Subuh</th>
+                <th class="px-2 py-2 font-medium">Syuruk</th>
+                <th class="px-2 py-2 font-medium">Zohor</th>
+                <th class="px-2 py-2 font-medium">Asar</th>
+                <th
+                  data-key
+                  class="px-2 py-2 font-medium text-sky-600 dark:text-sky-400"
+                >
+                  Maghrib
+                </th>
+                <th class="px-2 py-2 font-medium">Isyak</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr
+                  data-today={r.date === today ? "" : undefined}
+                  aria-current={r.date === today ? "date" : undefined}
+                  class="border-b border-gray-950/5 data-today:bg-sky-500/5 dark:border-white/10 dark:data-today:bg-sky-400/10"
+                >
+                  <td class="px-2 py-1.5 font-medium">{r.ramadanDay}</td>
+                  <td class="px-2 py-1.5 whitespace-nowrap">
+                    {isoToDmy(r.date)}{" "}
+                    <span class="text-gray-500">{r.weekday}</span>
+                  </td>
+                  <td data-key class="px-2 py-1.5 font-semibold">
+                    {hhmm(r.imsak)}
+                  </td>
+                  <td class="px-2 py-1.5">{hhmm(r.fajr)}</td>
+                  <td class="px-2 py-1.5 text-gray-500">{hhmm(r.syuruk)}</td>
+                  <td class="px-2 py-1.5">{hhmm(r.dhuhr)}</td>
+                  <td class="px-2 py-1.5">{hhmm(r.asr)}</td>
+                  <td data-key class="px-2 py-1.5 font-semibold">
+                    {hhmm(r.maghrib)}
+                  </td>
+                  <td class="px-2 py-1.5">{hhmm(r.isha)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div class="line-y mt-4">
+          <p class="mx-2 text-xs/5 text-gray-500 dark:text-gray-400">
+            Imsak: waktu berhenti makan sahur. Maghrib: waktu berbuka. Sumber:{" "}
+            {data!.source}
+            {data!.stale && " (data simpanan)"}.
           </p>
         </div>
-      )
-    }
+      </section>
+    ) : (
+      <div class="line-y mt-6">
+        <p class="mx-2 max-w-3xl text-sm/7 text-gray-600 dark:text-gray-400">
+          {data
+            ? `JAKIM belum menerbitkan waktu solat bagi Ramadan ${hYear}H. Jadual akan dipaparkan di sini secara automatik sebaik sahaja ia diterbitkan (biasanya hujung tahun sebelumnya).`
+            : "Jadual tidak dapat diambil sekarang. Cuba lagi sebentar."}{" "}
+          <a href={`?zone=${zone.code}&h=${hYear - 1}`} class="link">
+            Lihat Ramadan {hYear - 1}H
+          </a>
+        </p>
+      </div>
+    )}
 
     <div class="line-y mt-6">
       <Disclaimer
@@ -267,11 +263,11 @@ const daysLeft = data
           },
         ]}
       >
-        Tarikh <strong
-          >awal Ramadan dan Hari Raya ditentukan melalui rukyah</strong
-        > dan pengisytiharan Penyimpan Mohor Besar Raja-Raja; tarikh sebelum diterbitkan
-        JAKIM ialah anggaran. Rujukan muktamad waktu solat ialah JAKIM dan jabatan
-        agama Islam negeri.
+        Tarikh{" "}
+        <strong>awal Ramadan dan Hari Raya ditentukan melalui rukyah</strong>{" "}
+        dan pengisytiharan Penyimpan Mohor Besar Raja-Raja; tarikh sebelum
+        diterbitkan JAKIM ialah anggaran. Rujukan muktamad waktu solat ialah
+        JAKIM dan jabatan agama Islam negeri.
       </Disclaimer>
     </div>
     <div class="mb-16 sm:mb-46"></div>

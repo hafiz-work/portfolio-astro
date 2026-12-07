@@ -49,6 +49,16 @@ type SpeedEntry = { along: number; t: number; v: number };
  * `speed` is the caller's map of previous positions; pass the same Map each frame and each train
  * carries an eased speed reading.
  */
+/**
+ * Departure phase, as a fraction of the headway, per line + direction index. The timetable gives
+ * frequencies (windows of start/end/headway), not exact times, and Ampang + Sri Petaling windows all
+ * start together - so on their shared Sentul Timur-Chan Sow Lin track every Sri Petaling train sat
+ * on an Ampang one and the pair read as one 170 m train. Real trains alternate; half a headway does.
+ */
+// Found by search: these two leave the fewest same-heading overlaps on the shared track (10,281 -> 300
+// of ~90k train samples, 06:00-23:00 every 30 s; the rest are where the lines meet at Chan Sow Lin).
+export const PHASE: Record<string, number> = { 'PH-0': 0.875, 'PH-1': 0.25 };
+
 export function trainsAt(
   lines: Line[],
   seconds: number,
@@ -104,10 +114,12 @@ function collect(
     const kMax = Math.floor((Math.min(t, end - 1) - start) / headway);
     if (kMax < kMin) continue;
 
-    for (let k = kMin; k <= kMax; k++) {
-      const departure = start + k * headway;
+    const phase = (PHASE[`${line.id}-${dirIndex}`] ?? 0) * headway;
+    for (let k = kMin - 1; k <= kMax; k++) {
+      const departure = start + k * headway + phase;
+      if (departure < start || departure >= end) continue;
       const rel = t - departure; // seconds since the train left its first stop
-      if (rel < 0) continue;
+      if (rel < 0 || rel > totalRun) continue;
 
       // Which stop pair is it between?
       let i = 0;
