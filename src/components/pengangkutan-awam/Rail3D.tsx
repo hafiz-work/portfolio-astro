@@ -9,7 +9,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, ChevronUp, Compass, Layers, Maximize2, Minimize2, Minus, Plus, RotateCcw, RotateCw } from "lucide-react";
+import { ChevronDown, ChevronUp, Compass, Layers, Maximize2, Minimize2, Minus, Plus, RotateCcw, RotateCw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MapThemeToggle, useMapTheme } from "@/components/ui/MapThemeToggle";
 import { geoErrorText, locateOnce } from "@/lib/geo";
@@ -17,6 +17,7 @@ import { headTo, loadNetwork, type Network, type Station } from "./rail3d/networ
 import type { Engine, RouteLine, Vehicle, View } from "./rail3d/engine";
 import type { BusStop } from "./rail3d/geo";
 import { nowLocal, type Train } from "./rail3d/trains";
+import { SHEET_CARD } from "./map-sheet";
 
 // Same look as the PointsMap control pills, so 2D and 3D share one control language.
 const PILL =
@@ -90,6 +91,8 @@ type Props = {
   stops?: BusStop[] | null;
   /** Element (next to the page's 2D/3D switch) the camera buttons are drawn into. */
   cameraHost?: HTMLElement | null;
+  /** The page's card column (MapFrame): the follow card goes there, under what was picked. */
+  cardsHost?: HTMLElement | null;
   /** Called with the index in `stops` of the stop clicked. */
   onStop?: (index: number) => void;
   /** Line colours (and filter), shown in the Lapisan panel. */
@@ -110,6 +113,7 @@ export default function Rail3D({
   fullscreen,
   onFullscreen,
   cameraHost,
+  cardsHost,
   vehicles,
   vehicle = null,
   onVehicle,
@@ -151,6 +155,37 @@ export default function Rail3D({
   const [lost, setLost] = useState(false);
   const followRef = useRef(follow);
   followRef.current = follow;
+
+  // Keep the camera centred on the visible map: the page's bar (and our tool row) on top, its card
+  // column on the left from md, its bottom sheet below md. Measured, since all three change height.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const toolsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const engine = engineRef.current;
+    const box = rootRef.current?.parentElement;
+    if (!engine || !box || state !== "ready") return;
+    const bar = box.querySelector<HTMLElement>("[data-map-bar]");
+    const sheet = box.querySelector<HTMLElement>("[data-map-sheet]");
+    const tools = toolsRef.current;
+    const pad = () => {
+      if (sheet?.hasAttribute("data-dragging")) return; // measured again once it snaps
+      const w = box.clientWidth;
+      const h = box.clientHeight;
+      const top = Math.max(bar ? bar.offsetTop + bar.offsetHeight : 0, tools ? tools.offsetTop + tools.offsetHeight : 0);
+      let bottom = 0;
+      let left = 0;
+      if (sheet?.offsetHeight) {
+        if (sheet.offsetWidth > w * 0.6) bottom = h - sheet.offsetTop; // the phone sheet
+        else left = sheet.offsetLeft + sheet.offsetWidth; // the md+ column
+      }
+      // Always leave a strip of map to centre in, however tall the UI gets.
+      const t = Math.min(top, h * 0.45);
+      engine.setPadding({ top: t, right: 0, bottom: Math.max(0, Math.min(bottom, h - t - 96)), left: Math.min(left, w * 0.5) });
+    };
+    const ro = new ResizeObserver(pad);
+    for (const el of [box, bar, sheet, tools]) if (el) ro.observe(el);
+    return () => ro.disconnect();
+  }, [state]);
 
   // Take over the kept engine: the element moves into this box, the handlers point here, and the
   // camera flies to this view's framing - a morph, not a reload.
@@ -355,7 +390,7 @@ export default function Rail3D({
   return (
     // relative + overflow-hidden always, whatever className the page passes: the canvas host and the
     // station labels are absolutely positioned and must clip to this box.
-    <div className={cn("relative overflow-hidden", className)}>
+    <div ref={rootRef} className={cn("relative overflow-hidden", className)}>
       <div ref={host} className="absolute inset-0" aria-label="Peta rel 3D" role="img" />
 
       {state !== "ready" && (
@@ -366,11 +401,11 @@ export default function Rail3D({
 
       {state === "ready" && (
         <>
-          {/* Under the page toolbar (--map-bar), right side (the left is the page's card column), top
-            to bottom: the tool row, the Lapisan panel when open, the follow card. */}
-          <div className="pointer-events-none absolute top-[calc(var(--map-bar,0px)+0.75rem)] right-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-col items-end gap-2 sm:max-w-[calc(100%-22.5rem)]">
+          {/* Under the page toolbar (--map-bar), right side (the left is the page's card column): the
+            tool row; below it the Lapisan panel. The follow card goes to the card column. */}
+          <div ref={toolsRef} className="pointer-events-none absolute top-[calc(var(--map-bar,0px)+0.75rem)] right-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-col items-end gap-2 md:max-w-[calc(100%-22.5rem)]">
             {/* Phones: one row you swipe sideways, so the tools never cover the map. */}
-            <div className="flex max-w-full items-center gap-2 overflow-x-auto *:shrink-0 *:pointer-events-auto max-sm:pointer-events-auto">
+            <div className="flex max-w-full items-center gap-2 overflow-x-auto *:shrink-0 *:pointer-events-auto max-md:pointer-events-auto">
               <MapThemeToggle lang="ms" preference={preference} onCycle={cycle} />
               {(
                 bus
@@ -429,9 +464,34 @@ export default function Rail3D({
                 </button>
               )}
             </div>
+          </div>
 
-            {layersOpen && (
-              <div className={cn(CARD, "pointer-events-auto max-h-[45vh] w-72 max-w-full overflow-y-auto p-2")} aria-label="Lapisan peta">
+          {/* Lapisan: a panel under the tool row from md; below md a sheet from the right, over a
+            backdrop that closes it. */}
+          {layersOpen && (
+            <>
+              <button type="button" aria-label="Tutup lapisan" onClick={() => setLayersOpen(false)} className="absolute inset-0 z-40 cursor-default bg-gray-950/30 md:hidden" />
+              <div
+                className={cn(
+                  CARD,
+                  "absolute z-40 overflow-y-auto overscroll-contain p-2",
+                  "max-md:inset-y-0 max-md:right-0 max-md:w-[min(20rem,85%)] max-md:rounded-r-none max-md:pt-[max(0.5rem,env(safe-area-inset-top))] max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))]",
+                  "md:top-[calc(var(--map-bar,0px)+3.5rem)] md:right-3 md:z-10 md:max-h-[calc(100%-var(--map-bar,0px)-6rem)] md:w-72",
+                )}
+                role="dialog"
+                aria-label="Lapisan peta"
+              >
+                <div className="flex items-center justify-between pb-1 pl-1.5">
+                  <p className="text-sm font-semibold">Lapisan</p>
+                  <button
+                    type="button"
+                    onClick={() => setLayersOpen(false)}
+                    aria-label="Tutup"
+                    className="rounded-full p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                  >
+                    <X className="size-4" />
+                  </button>
+                </div>
                 {bus ? (
                   <Toggle on={stopNames} onChange={setStopNames} label="Nama hentian bas" />
                 ) : (
@@ -450,11 +510,15 @@ export default function Rail3D({
                 <Toggle on={dim} onChange={setDim} label="Malapkan rel" hint={bus ? "Bas dan laluannya lebih jelas (auto untuk bas)" : "Perjalanan lebih jelas (auto bila dirancang)"} />
                 {legend && <div className="mt-2 border-t border-gray-950/10 px-1.5 pt-2 dark:border-white/10">{legend}</div>}
               </div>
-            )}
+            </>
+          )}
 
-            {/* Follow card: what is being followed, or what can be. */}
-            {(follow || (!bus && (focus || picked)) || (bus && vehicle)) && (
-              <div className={cn(CARD, "pointer-events-auto flex max-w-full flex-col gap-1.5 p-2 sm:w-72")} aria-live="polite">
+          {/* Follow card, in the page's card column under what was picked: what is being followed,
+            or what can be. */}
+          {cardsHost &&
+            (follow || (!bus && (focus || picked)) || (bus && vehicle)) &&
+            createPortal(
+              <div className={cn(CARD, SHEET_CARD, "order-2 flex flex-col gap-1.5 p-2 max-md:px-4 max-md:py-3")} aria-live="polite">
                 {follow ? (
                   <>
                     <p className="px-1 font-medium tabular-nums">{followText || (follow.bus ? "Mengikut bas…" : "Mengikut tren…")}</p>
@@ -499,9 +563,9 @@ export default function Rail3D({
                     </div>
                   </>
                 )}
-              </div>
+              </div>,
+              cardsHost,
             )}
-          </div>
 
           {/* Camera card, in the page's bar beside 2D/3D: phones have no right-drag or Ctrl to turn
             and tilt. */}
@@ -542,7 +606,7 @@ export default function Rail3D({
               <Compass className="size-4" />
             </button>
           </div>, cameraHost)}
-          <div className="pointer-events-none absolute right-3 bottom-8 z-10 hidden flex-col items-end gap-1 sm:flex">
+          <div className="pointer-events-none absolute right-3 bottom-8 z-10 hidden flex-col items-end gap-1 md:flex">
             {!bus && <span className={cn(PILL, "pointer-events-none tabular-nums")}>{count} tren bergerak</span>}
             <span className="hidden text-[11px] text-gray-600 sm:block dark:text-gray-300">Seret untuk anjak · klik kanan atau Ctrl + seret untuk putar dan condong · tatal untuk zum</span>
           </div>

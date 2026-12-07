@@ -1,10 +1,10 @@
 // bun scripts/check-rail-route.ts - rail journey planner (src/components/pengangkutan-awam/rail-route.ts)
 // against the real network file public/data/pengangkutan-awam/rel.json.
 import { expect } from "bun:test";
-import { planRoute, sliceShape, stationNames, type RailStation } from "../src/components/pengangkutan-awam/rail-route";
+import { planRoute, sliceShape, stationNames, trainTimesOn, type RailService, type RailStation } from "../src/components/pengangkutan-awam/rail-route";
 import { distanceKm } from "../src/lib/geo";
 
-const rel = (await Bun.file(new URL("../public/data/pengangkutan-awam/rel.json", import.meta.url)).json()) as { stations: RailStation[] };
+const rel = (await Bun.file(new URL("../public/data/pengangkutan-awam/rel.json", import.meta.url)).json()) as { stations: RailStation[]; services: RailService[] };
 const st = rel.stations;
 
 // Same line: Kelana Jaya -> KLCC, no change, towards Gombak (KJ ids count down that way).
@@ -56,4 +56,14 @@ expect(d, "distanceKm").toBeLessThanOrEqual(2.2);
 const mono = planRoute(st, "Kelana Jaya", "Tun Sambanthan")!;
 expect(mono.legs.some((l) => l.to.name === "KL Sentral" || l.from.name === "KL Sentral"), "KL Sentral transfer").toBe(true);
 expect(planRoute(st, "Kelana Jaya", "Sunway Lagoon"), "USJ 7 links the BRT").not.toBeNull();
+// First/last train (shapes.py rail_times): every station has times; a terminus only one direction;
+// Monday picks the Isnin-Jumaat timetable, first before last (last may run past midnight).
+expect(st.every((s) => s.times?.length), "every station has times").toBe(true);
+const kl = trainTimesOn(st.find((s) => s.id === "KJ15")!.times, rel.services, 1)!;
+expect(kl.label, "weekday label").toBe("Isnin-Jumaat");
+expect(kl.rows.map((r) => r.to).sort(), "KL Sentral both ways").toEqual(["Gombak", "Putra Heights"]);
+expect(trainTimesOn(st.find((s) => s.id === "KJ1")!.times, rel.services, 1)!.rows.map((r) => r.to), "Gombak terminus").toEqual(["Putra Heights"]);
+expect(trainTimesOn(st.find((s) => s.id === "KJ15")!.times, rel.services, 0)!.label, "Sunday label").toBe("Ahad");
+for (const s of st) for (const [, per] of s.times!) for (const fl of per) if (fl) expect(fl[0] < fl[1] || fl[1] < "03:00", `${s.id} first before last`).toBe(true);
+expect(trainTimesOn(undefined, rel.services, 1), "no times").toBeNull();
 console.log("check-rail-route: ok", `KJ->AG ${ag.stops} stops via ${ag.legs[0].to.name}`);

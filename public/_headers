@@ -12,3 +12,8 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(self)
   Content-Security-Policy: GENERATED
+
+# Generated map data (scripts/pengangkutan-awam, scripts/masjid): unhashed names, so not immutable;
+# changes only when the scripts are re-run - an hour old is fine, revalidated in the background.
+/data/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
