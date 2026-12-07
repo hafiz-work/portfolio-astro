@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Accessibility, ChevronDown, X } from "lucide-react";
+import { Accessibility, AlertTriangle, ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/Select";
 import type { BusPosition } from "@/lib/pengangkutan-awam";
 import { distanceKm, geoErrorText, locateOnce } from "@/lib/geo";
 import { setParam } from "@/lib/url";
-import { planRoute, seq, sliceShape, stationNames, trainTimesOn, type Journey, type RailService, type RailStation } from "./rail-route";
+import { CHANGE_WALK_MIN, journeyMinutes, lastDeparture, nearestStations, planRoute, serviceOn, seq, sliceShape, stationNames, trainTimesOn, type Journey, type LineTimes, type RailService, type RailStation } from "./rail-route";
 import { snap, type Path, type Snap } from "./bus-path";
 // The map (2D and 3D are one MapLibre map; the switch animates the tilt) pulls in three.js and
 // MapLibre: lazy() keeps them out of this chunk, so the page shell paints first.
@@ -32,7 +32,7 @@ import { SHEET_CARD } from "./map-sheet";
  */
 type Feed = { id: string; label: string; region: string };
 type Payload = { vehicles: BusPosition[]; source: string | null; stale: boolean; error?: string };
-type RailLine = { id: string; short: string; name: string; ends: string; color: string; headway: [number, number] | null; shapes: [number, number][][] };
+type RailLine = { id: string; short: string; name: string; ends: string; color: string; headway: [number, number] | null; shapes: [number, number][][] } & LineTimes;
 type Station = RailStation;
 type Rail = { lines: RailLine[]; stations: Station[]; services?: RailService[] };
 
@@ -641,6 +641,20 @@ function RailView({ fs, feedSelect }: { fs: Fullscreen; feedSelect: React.ReactN
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [planOpen, setPlanOpen] = useState(false);
+  // Stesen terdekat: one location reading, the nearest stations to it (computed here, sent nowhere).
+  const [near, setNear] = useState<{ busy?: boolean; text?: string; me?: { lat: number; lng: number }; list?: ReturnType<typeof nearestStations> } | null>(null);
+  const findNear = () => {
+    if (!rail) return;
+    if (!("geolocation" in navigator)) return setNear({ text: "Lokasi tidak disokong pada peranti ini." });
+    setNear({ busy: true, text: "Mencari lokasi anda…" });
+    locateOnce().then(
+      (c) => {
+        const list = nearestStations(rail.stations, c.latitude, c.longitude);
+        setNear({ me: { lat: c.latitude, lng: c.longitude }, list, text: list.length ? "" : "Tiada stesen rel dalam 3 km dari anda." });
+      },
+      (err) => setNear({ text: geoErrorText(err) }),
+    );
+  };
   const [view, setView] = useView();
   const [trainInfo, setTrainInfo] = useState("");
   const [camHost, setCamHost] = useState<HTMLDivElement | null>(null);
@@ -719,7 +733,7 @@ function RailView({ fs, feedSelect }: { fs: Fullscreen; feedSelect: React.ReactN
     <MapFrame
       className={frameClass(fs)}
       full={fs.full}
-      sheetKey={selected ?? (trainInfo || (planOpen ? "plan" : null))}
+      sheetKey={selected ?? (trainInfo || (near ? "near" : null) || (planOpen ? "plan" : null))}
       cardsHost={setCardsHost}
       bar={
         <>
@@ -752,6 +766,66 @@ function RailView({ fs, feedSelect }: { fs: Fullscreen; feedSelect: React.ReactN
       cards={
         rail && (
           <>
+            <section aria-labelledby="stesen-terdekat" className={cn(CARD, SHEET_CARD, "relative order-3 p-3")}>
+              <button
+                type="button"
+                id="stesen-terdekat"
+                onClick={findNear}
+                disabled={near?.busy}
+                className="flex w-full items-center gap-2 text-sm font-semibold tracking-tight disabled:opacity-60"
+              >
+                <span className="size-2 rounded-full bg-sky-500" aria-hidden="true" />
+                Stesen terdekat
+              </button>
+              {near && !near.busy && (
+                <button
+                  type="button"
+                  onClick={() => setNear(null)}
+                  aria-label="Tutup stesen terdekat"
+                  className="absolute top-2 right-2 rounded-full p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+                >
+                  <X className="size-4" />
+                </button>
+              )}
+              {near?.text && (
+                <p className="mt-2 text-xs text-gray-600 dark:text-gray-300" aria-live="polite">
+                  {near.text}
+                </p>
+              )}
+              {!!near?.list?.length && (
+                <>
+                  <ul className="mt-2 grid gap-1">
+                    {near.list.map(({ station, km, walkMin }) => (
+                      <li key={station.id}>
+                        <button
+                          type="button"
+                          onClick={() => onSelect(station.id)}
+                          className="flex w-full items-center justify-between gap-3 rounded-lg px-2 py-1.5 text-left hover:bg-gray-100 dark:hover:bg-gray-800"
+                        >
+                          <span className="min-w-0">
+                            <span className="block truncate text-sm font-medium">{station.name}</span>
+                            <span className="flex flex-wrap gap-1 pt-0.5">
+                              {rail.stations
+                                .filter((x) => x.name === station.name)
+                                .map((x) => (
+                                  <span key={x.id} className="rounded px-1 text-[10px] font-semibold" style={lineBadge(rail.lines.find((l) => l.id === x.line)?.color)}>
+                                    {x.id}
+                                  </span>
+                                ))}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-right text-xs tabular-nums text-gray-600 dark:text-gray-300">
+                            {km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`}
+                            <span className="block text-gray-500 dark:text-gray-400">~{walkMin} minit jalan kaki</span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">Jarak garis lurus; masa berjalan anggaran.</p>
+                </>
+              )}
+            </section>
             <section aria-labelledby="rancang-perjalanan" className={cn(CARD, SHEET_CARD, "order-3 p-3")}>
               <button
                 type="button"
@@ -832,6 +906,7 @@ function RailView({ fs, feedSelect }: { fs: Fullscreen; feedSelect: React.ReactN
             onFullscreen={fs.setFullscreen}
             cameraHost={camHost}
             cardsHost={cardsHost}
+            me={near?.me ?? null}
             onStation={(s) => onSelect(s ? s.id : null)}
             onLabelPick={(name) => {
               // Labels are one per place; a place can be several stops. Resolve to the first
@@ -858,6 +933,15 @@ function JourneySteps({ journey, rail, same }: { journey: Journey | null; rail: 
       </p>
     );
   const lineOf = (id: string) => rail.lines.find((l) => l.id === id);
+  // Scheduled minutes and the last train, leaving now (Malaysian time). Before 03:00 the trains
+  // still running are yesterday's timetable, and the clock reads 24:xx like the timetable does.
+  const now = nowLocal();
+  const early = now.seconds < 3 * 3600;
+  const at = Math.floor(now.seconds / 60) + (early ? 1440 : 0);
+  const service = serviceOn(rail.services, early ? (now.weekday + 6) % 7 : now.weekday);
+  const time = journeyMinutes(journey, rail.lines, service, at % 1440);
+  const last = lastDeparture(journey, rail.lines, service);
+  const hm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
   const Badge = ({ id }: { id: string }) => {
     const l = lineOf(id);
     return (
@@ -869,15 +953,18 @@ function JourneySteps({ journey, rail, same }: { journey: Journey | null; rail: 
   return (
     <div className="mt-3 max-w-2xl">
       <p className="text-sm font-medium">
+        {time && <span className="text-base font-semibold">≈ {time.total} minit · </span>}
         {journey.stops} hentian · {journey.transfers ? `${journey.transfers} kali tukar laluan` : "tanpa tukar laluan"}
       </p>
       <ol className="mt-2 space-y-2 border-l-2 border-gray-950/10 pl-4 text-sm/6 text-gray-700 dark:border-white/10 dark:text-gray-300">
         {journey.legs.map((leg, i) => (
           <li key={i}>
             Naik <Badge id={leg.line} /> di <strong>{leg.from.name}</strong> arah {leg.towards.name}, {leg.stops} hentian
+            {time && <span className="text-gray-500 dark:text-gray-400"> (≈ {time.legs[i].ride} minit)</span>}
             {i < journey.legs.length - 1 ? (
               <>
-                , tukar di <strong>{leg.to.name}</strong> ke <Badge id={journey.legs[i + 1].line} />.
+                , tukar di <strong>{leg.to.name}</strong> ke <Badge id={journey.legs[i + 1].line} />
+                {time && <span className="text-gray-500 dark:text-gray-400"> (≈ {time.legs[i + 1].wait} minit berjalan dan menunggu)</span>}.
               </>
             ) : (
               <>
@@ -887,9 +974,21 @@ function JourneySteps({ journey, rail, same }: { journey: Journey | null; rail: 
           </li>
         ))}
       </ol>
+      {last != null && (
+        <p className={cn("mt-2 flex items-start gap-1.5 text-xs/5", last - at <= 15 ? "font-semibold text-gray-950 dark:text-white" : "text-gray-600 dark:text-gray-300")}>
+          {last - at <= 15 && <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />}
+          {last < at
+            ? `Tren terakhir untuk perjalanan ini sudah berlalu (bertolak dari ${journey.legs[0].from.name} sebelum ${hm(last)}).`
+            : `Tren terakhir untuk perjalanan ini: bertolak dari ${journey.legs[0].from.name} sebelum ${hm(last)}${last - at <= 15 ? ` - tinggal ${last - at} minit` : ""}.`}
+        </p>
+      )}
+      {time?.outside && (
+        <p className="mt-2 text-xs/5 font-medium text-gray-700 dark:text-gray-300">Ada pertukaran di luar waktu operasi jadual - tren mungkin sudah tiada.</p>
+      )}
       <p className="mt-2 text-xs/5 text-gray-500 dark:text-gray-400">
-        Dikira ikut bilangan hentian dan peta rangkaian (setiap tukar laluan dikira seperti beberapa hentian), bukan masa tren sebenar
-        atau gangguan semasa. Semak pengumuman Rapid KL sebelum bertolak.
+        Laluan dipilih ikut bilangan hentian (setiap tukar laluan dikira seperti beberapa hentian). Masa ialah anggaran jadual GTFS
+        Prasarana jika bertolak sekarang: masa perjalanan tren, dan di setiap pertukaran {CHANGE_WALK_MIN} minit berjalan serta separuh
+        selang tren ketika itu. Tidak termasuk menunggu tren pertama atau gangguan semasa. Semak pengumuman Rapid KL sebelum bertolak.
       </p>
     </div>
   );
@@ -1068,7 +1167,7 @@ function StationDetail({
                   <ul className="mt-0.5 grid gap-0.5">
                     {tt.rows.map((row) => (
                       <li key={row.to} className="flex justify-between gap-3 text-gray-700 dark:text-gray-300">
-                        <span>Ke {row.to}</span>
+                        <span>Ke {rail.stations.find((x) => x.id === row.to)?.name ?? row.to}</span>
                         <span className="tabular-nums">
                           {row.first} - <span className="font-semibold text-gray-950 dark:text-white">{row.last}</span>
                         </span>
