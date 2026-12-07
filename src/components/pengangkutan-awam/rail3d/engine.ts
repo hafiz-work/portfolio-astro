@@ -11,8 +11,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { buildNetwork, type BuiltNetwork } from './build';
-import { networkBounds, type Network } from './network';
-import { setStrokeResolution } from './stroke';
+import { networkBounds, type Network, type Station } from './network';
+import { exaggerateY, setStrokeResolution } from './stroke';
 import { trainsAt, pruneSpeed, type Train } from './trains';
 
 /** Height above the track a train dot is drawn at, so it sits on the line, not in it. */
@@ -22,6 +22,8 @@ const MAX_TRAINS = 1200;
 export type EngineOptions = {
   /** Called with the train under the pointer. */
   onPick?: (train: Train | null) => void;
+  /** Called with the station under the pointer. Trains win a tie: they are smaller targets. */
+  onStation?: (station: Station | null) => void;
   /** Called once the first frame has drawn. */
   onReady?: () => void;
 };
@@ -88,8 +90,25 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
   (grid.material as THREE.Material).opacity = 0.22;
   scene.add(grid);
 
+  // Sub-surface strata: faint sheets below the ground at the depths the network actually uses.
+  // Without them an underground line floats in black; with them the eye reads the tunnel as being
+  // under something. Only drawn when the data has underground track at all.
+  const DEPTH_SCALE = 4;
+  const depths = undergroundDepths(net, DEPTH_SCALE);
+  if (depths.length) {
+    const strataGroup = new THREE.Group();
+    for (const depth of depths) {
+      const sheet = new THREE.GridHelper(groundSize, 20, 0x1f4a63, 0x16303f);
+      sheet.position.set(bounds.cx, depth, bounds.cz);
+      (sheet.material as THREE.Material).transparent = true;
+      (sheet.material as THREE.Material).opacity = 0.5;
+      strataGroup.add(sheet);
+    }
+    scene.add(strataGroup);
+  }
+
   // ---------------------------------------------------------------- static geometry
-  const built: BuiltNetwork = buildNetwork(net, scene);
+  const built: BuiltNetwork = buildNetwork(net, scene, DEPTH_SCALE);
 
   // ---------------------------------------------------------------- trains
   // Point sprites, not boxes: an 18 m car is far under a pixel at valley scale.
@@ -127,7 +146,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
     for (let i = 0; i < n; i++) {
       const t = currentTrains[i];
       trainPos[i * 3] = t.x;
-      trainPos[i * 3 + 1] = t.y + DOT_LIFT;
+      trainPos[i * 3 + 1] = exaggerateY(t.y, DEPTH_SCALE) + DOT_LIFT;
       trainPos[i * 3 + 2] = t.z;
       colour.set(t.line.color);
       trainCol[i * 3] = colour.r;
@@ -186,6 +205,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
   // ---------------------------------------------------------------- picking
   const projected = new THREE.Vector3();
 
+  /** Nearest train within 28 px, or null. */
   function pickTrain(clientX: number, clientY: number): Train | null {
     const rect = renderer.domElement.getBoundingClientRect();
     // Screen-space nearest, not a real raycast: a train inside a tunnel would be occluded by the
@@ -193,7 +213,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
     let best: Train | null = null;
     let bestD = 28;
     for (const t of currentTrains) {
-      projected.set(t.x, t.y + DOT_LIFT, t.z).project(camera);
+      projected.set(t.x, exaggerateY(t.y, DEPTH_SCALE) + DOT_LIFT, t.z).project(camera);
       if (projected.z > 1) continue;
       const sx = ((projected.x + 1) / 2) * rect.width;
       const sy = ((1 - projected.y) / 2) * rect.height;
@@ -206,10 +226,33 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
     return best;
   }
 
+  /** Nearest station within 22 px, or null. */
+  function pickStation(clientX: number, clientY: number): Station | null {
+    const rect = renderer.domElement.getBoundingClientRect();
+    let best: Station | null = null;
+    let bestD = 22;
+    for (const marker of built.stations) {
+      projected.copy(marker.pos).project(camera);
+      if (projected.z > 1) continue;
+      const sx = ((projected.x + 1) / 2) * rect.width;
+      const sy = ((1 - projected.y) / 2) * rect.height;
+      const d = Math.hypot(sx - (clientX - rect.left), sy - (clientY - rect.top));
+      if (d < bestD) {
+        bestD = d;
+        best = marker.station;
+      }
+    }
+    return best;
+  }
+
   const onClick = (e: PointerEvent) => {
-    if (!opts.onPick) return;
-    const hit = pickTrain(e.clientX, e.clientY);
-    if (hit) opts.onPick(hit);
+    const train = pickTrain(e.clientX, e.clientY);
+    if (train) {
+      opts.onPick?.(train);
+      return;
+    }
+    const station = pickStation(e.clientX, e.clientY);
+    if (station) opts.onStation?.(station);
   };
   renderer.domElement.addEventListener('click', onClick);
 
@@ -245,6 +288,25 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       renderer.domElement.remove();
     },
   };
+}
+
+/**
+ * The distinct depths the network runs at below ground, deepest first.
+ *
+ * Used for the strata sheets. Rounded to 2 m so a set of near-identical OSM layer values collapses
+ * into one sheet instead of drawing a dozen grids a metre apart.
+ */
+function undergroundDepths(net: Network, depthScale: number): number[] {
+  const seen = new Set<number>();
+  for (const line of net.lines) {
+    for (const dir of line.directions) {
+      for (const [, y] of dir.path) {
+        if (y >= -1) continue;
+        seen.add(Math.round(exaggerateY(y, depthScale) / 2) * 2);
+      }
+    }
+  }
+  return [...seen].sort((a, b) => a - b).slice(0, 4);
 }
 
 /** A soft white dot on transparent, for the train points. */

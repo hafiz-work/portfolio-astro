@@ -11,7 +11,7 @@
 
 import * as THREE from 'three';
 import type { Line, Network, Station } from './network';
-import { stroke } from './stroke';
+import { exaggerateY, stroke } from './stroke';
 
 export const DECK_HALF = 5.4; // metres, half the guideway width at grade
 const DECK_THICK = 2.2;
@@ -31,7 +31,11 @@ export type BuiltNetwork = {
 
 const STATION_KEY = (n: string) => n.toLowerCase().split(' · ')[0].replace(/[^a-z0-9]/g, '');
 
-export function buildNetwork(net: Network, scene: THREE.Scene): BuiltNetwork {
+/**
+ * @param depthScale multiplier for negative y. 1 draws tunnels at true depth, which is invisible at
+ *   valley scale; 4 matches the live 3D map's default.
+ */
+export function buildNetwork(net: Network, scene: THREE.Scene, depthScale = 4): BuiltNetwork {
   const groups = new Map<string, THREE.Group>();
   const strokeMaterials: THREE.Material[] = [];
   const stationMarkers: StationMarker[] = [];
@@ -44,14 +48,18 @@ export function buildNetwork(net: Network, scene: THREE.Scene): BuiltNetwork {
     const colour = new THREE.Color(line.color);
 
     for (const dir of line.directions) {
-      const pts = dir.path.map(([x, y, z]) => new THREE.Vector3(x, y, z));
+      // Depth exaggeration: a 12 m tunnel drawn at true depth is invisible next to an 8 m viaduct at
+      // valley scale, so negative y is multiplied. 4x is the same default the 3D live map uses.
+      const pts = dir.path.map(([x, y, z]) => new THREE.Vector3(x, exaggerateY(y, depthScale), z));
 
       const deck = ribbon(pts, DECK_HALF, DECK_THICK, colour);
       if (deck) group.add(deck);
 
       // Constant-width stroke over the deck. Without it the network vanishes at valley scale.
+      // Negative y is kept: flattening it here was what made every line look like it ran at ground
+      // level - a tunnel at -12 m was drawn at +6 m, the same as a viaduct.
       const flat: number[] = [];
-      for (const p of pts) flat.push(p.x, Math.max(p.y, 0) + 6, p.z);
+      for (const p of pts) flat.push(p.x, p.y + 6, p.z);
       for (const [width, isCasing] of [
         [5.0, true],
         [3.2, false],
@@ -62,7 +70,7 @@ export function buildNetwork(net: Network, scene: THREE.Scene): BuiltNetwork {
         strokeMaterials.push(s.material);
       }
 
-      buildTunnels(dir, colour, group, v);
+      buildTunnels(dir, colour, group, v, depthScale);
     }
 
     scene.add(group);
@@ -77,7 +85,7 @@ export function buildNetwork(net: Network, scene: THREE.Scene): BuiltNetwork {
         new THREE.CylinderGeometry(4, 4, h, 8),
         new THREE.MeshBasicMaterial({ color: new THREE.Color(line.color) }),
       );
-      mesh.position.set(s.station.x, s.station.y + h / 2, s.station.z);
+      mesh.position.set(s.station.x, exaggerateY(s.station.y, depthScale) + h / 2, s.station.z);
       group.add(mesh);
       stationMarkers.push({ mesh, station: s.station, pos: mesh.position.clone() });
     }
@@ -91,6 +99,7 @@ function buildTunnels(
   colour: THREE.Color,
   group: THREE.Group,
   v: { x: number; y: number; z: number },
+  depthScale: number,
 ) {
   for (const [a, b] of dir.tunnels) {
     for (const side of [-1, 1]) {
@@ -99,7 +108,7 @@ function buildTunnels(
       const p = { x: 0, y: 0, z: 0 };
       for (let along = a; along <= b; along += step) {
         samplePath(dir, along, p);
-        axis.push(new THREE.Vector3(p.x, p.y + BORE_C, p.z + side * TRACK_OFF));
+        axis.push(new THREE.Vector3(p.x, exaggerateY(p.y, depthScale) + BORE_C, p.z + side * TRACK_OFF));
       }
       if (axis.length < 2) continue;
       const curve = new THREE.CatmullRomCurve3(axis, false, 'centripetal');

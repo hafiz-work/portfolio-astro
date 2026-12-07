@@ -8,7 +8,7 @@
 // the canvas host and nothing else.
 
 import { useEffect, useRef, useState } from "react";
-import { loadNetwork, type Network } from "./rail3d/network";
+import { loadNetwork, type Network, type Station } from "./rail3d/network";
 import type { Engine } from "./rail3d/engine";
 import type { Train } from "./rail3d/trains";
 
@@ -17,6 +17,8 @@ type Props = {
   className?: string;
   /** Called when a train is clicked, for a card outside the canvas. */
   onTrain?: (train: Train | null) => void;
+  /** Called when a station is clicked. Trains win a tie. */
+  onStation?: (station: Station | null) => void;
   /** Simulated clock, in seconds since midnight. Omit to run live. */
   clockSeconds?: number;
   weekday?: number;
@@ -25,6 +27,7 @@ type Props = {
 export default function Rail3D({
   className = "relative h-[70vh] max-h-180 min-h-96 overflow-hidden rounded-xl",
   onTrain,
+  onStation,
   clockSeconds,
   weekday = 1,
 }: Props) {
@@ -52,6 +55,7 @@ export default function Rail3D({
             if (cancelled || !host.current) return;
             const engine = createEngine(host.current, net, {
               onPick: (t) => onTrain?.(t),
+              onStation: (s) => onStation?.(s),
               onReady: () => setState("ready"),
             });
             engineRef.current = engine;

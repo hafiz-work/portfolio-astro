@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import PointsMap, { POINTS_MAP_FOCUS, type MapLine, type MapPoint } from "@/components/ui/PointsMap";
 import { Select } from "@/components/ui/Select";
@@ -6,6 +6,11 @@ import type { BusPosition } from "@/lib/pengangkutan-awam";
 import { distanceKm, geoErrorText, locateOnce } from "@/lib/geo";
 import { setParam } from "@/lib/url";
 import { planRoute, seq, sliceShape, stationNames, type Journey, type RailStation } from "./rail-route";
+// three.js is ~170 KB gz. A static import would put it in this component's chunk and every visitor
+  // would download it, whether or not they ever open the 3D view. lazy() makes it a separate chunk
+  // that only loads when the view switch is set to 3d.
+  const Rail3D = lazy(() => import("./Rail3D"));
+import { headTo } from "./rail3d/network";
 
 /**
  * /pengangkutan-awam: live vehicles of one operator on PointsMap, refreshed every 30 s from
@@ -299,6 +304,10 @@ function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
+  // Which view of the same network is on screen. Defaults to 2D: the flat map is the one that opens
+  // fast, and 3D is the extra.
+  const [view, setView] = useState<"2d" | "3d">(() => (param("pandangan") === "3d" ? "3d" : "2d"));
+  const [trainInfo, setTrainInfo] = useState("");
 
   useEffect(() => {
     setSelected(param("stesen"));
@@ -307,6 +316,13 @@ function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
       .then(setRail)
       .catch(() => setError(true));
   }, []);
+
+  // Keep the view in the URL so a link opens the same one, and reset the train readout on a switch.
+  useEffect(() => {
+    setParam("pandangan", view === "3d" ? "3d" : null);
+    setTrainInfo("");
+  }, [view]);
+
   const onSelect = (id: string | null) => {
     setSelected(id);
     setParam("stesen", id);
@@ -364,8 +380,28 @@ function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
           ]}
           className="w-full sm:w-96"
         />
+        <div>
+          <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-200">Paparan</span>
+          <div className="flex gap-1 rounded-lg border border-gray-950/10 p-1 dark:border-white/10" role="group" aria-label="Paparan peta">
+            {(["2d", "3d"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setView(v)}
+                aria-pressed={view === v}
+                className={`rounded-md px-3 py-1.5 text-sm font-semibold uppercase ${
+                  view === v ? "bg-sky-600 text-white" : "text-gray-700 hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-gray-800"
+                }`}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+        </div>
         <p className="py-2 text-sm/6 text-gray-600 dark:text-gray-400">
-          Peta rangkaian dan stesen. Kedudukan tren langsung tidak disediakan oleh data.gov.my.
+          {view === "3d"
+            ? "Peta 3D: trek di atas jejambat, di dalam terowong dan di aras tanah. Kedudukan tren daripada jadual, bukan langsung."
+            : "Peta rangkaian dan stesen. Kedudukan tren langsung tidak disediakan oleh data.gov.my."}
         </p>
       </div>
       {rail ? (
@@ -417,25 +453,52 @@ function RailView({ feedSelect }: { feedSelect: React.ReactNode }) {
 
       <div className={MAP_BOX}>
         {rail ? (
-          <PointsMap
-            key={`${line}:${journey ? `${from}>${to}` : ""}`}
-            points={points}
-            lines={lines}
-            focusZoom={14}
-            fallbackLabel="Peta tak dapat dipapar di peranti ini"
-            searchPlaceholder="Cari stesen…"
-            initialId={selected && points.some((p) => p.id === selected) ? selected : undefined}
-            onSelect={onSelect}
-            renderDetail={(p, select) => (
-              <StationDetail rail={rail} id={p.id} shownLine={journey ? "-" : line} select={select} onFrom={setFrom} onTo={setTo} />
-            )}
-          />
+          view === "3d" ? (
+            <Suspense fallback={<div className="grid h-full place-items-center text-sm text-gray-600 dark:text-gray-400">Memuatkan peta 3D…</div>}>
+              <Rail3D
+                className="h-full w-full"
+                onStation={(s) => onSelect(s ? s.id : null)}
+                onTrain={(t) => t && setTrainInfo(`${t.line.name} ke ${headTo(t.dir.headsign)} · ${t.kmh} km/j`)}
+              />
+            </Suspense>
+          ) : (
+            <PointsMap
+              key={`${line}:${journey ? `${from}>${to}` : ""}`}
+              points={points}
+              lines={lines}
+              focusZoom={14}
+              fallbackLabel="Peta tak dapat dipapar di peranti ini"
+              searchPlaceholder="Cari stesen…"
+              initialId={selected && points.some((p) => p.id === selected) ? selected : undefined}
+              onSelect={onSelect}
+              renderDetail={(p, select) => (
+                <StationDetail rail={rail} id={p.id} shownLine={journey ? "-" : line} select={select} onFrom={setFrom} onTo={setTo} />
+              )}
+            />
+          )
         ) : error ? (
           <div className="flex h-full items-center justify-center text-sm/6 text-gray-600 dark:text-gray-400">Peta rel tidak dapat dimuatkan.</div>
         ) : (
           <MapSkeleton />
         )}
       </div>
+
+      {view === "3d" && rail && selected && (
+        <div className="mx-2 mt-3">
+          {/* The same panel the 2D map opens, so a station reads identically in both views. */}
+          <StationDetail
+            rail={rail}
+            id={selected}
+            shownLine={journey ? "-" : line}
+            select={onSelect}
+            onFrom={setFrom}
+            onTo={setTo}
+          />
+        </div>
+      )}
+      {view === "3d" && trainInfo && (
+        <p className="mt-2 px-2 font-mono text-xs text-gray-600 dark:text-gray-400">{trainInfo}</p>
+      )}
     </div>
   );
 }

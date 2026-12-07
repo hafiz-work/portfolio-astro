@@ -60,6 +60,16 @@ export function serviceKey(weekday: number): ServiceKey {
   return weekday === 0 ? 'sunday' : weekday === 6 ? 'saturday' : 'weekday';
 }
 
+/**
+ * "From Gombak to Putra Heights" -> "Putra Heights".
+ *
+ * The feed writes every headsign this way. A card only has room for the destination, and "From X to Y"
+ * wastes half the width repeating where the train came from.
+ */
+export function headTo(headsign: string): string {
+  return headsign.replace(/^From .*? to /i, '').trim();
+}
+
 /** True when `seconds` falls inside a window and the window still has a train running. */
 export function inWindow(window: [number, number, number], seconds: number): boolean {
   return seconds >= window[0] && seconds <= window[1];

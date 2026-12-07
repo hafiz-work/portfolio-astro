@@ -40,6 +40,7 @@ import io
 import json
 import math
 import pathlib
+import time
 import sys
 import urllib.parse
 import urllib.request
@@ -48,6 +49,10 @@ from collections import defaultdict
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "public/data/pengangkutan-awam" / "rel3d.json"
+# The raw OSM ways, cached on disk. Overpass is at capacity often enough that a build which depends
+# on it being up is a build that fails at random; the cache makes a run reproducible after the first
+# success. It is ~5 MB and holds OSM data, so it carries the ODbL attribution in its own file.
+OSM_CACHE = ROOT / ".cache" / "kl-rail-osm.json"
 
 API = "https://api.data.gov.my/gtfs-static/"
 RAIL = "prasarana?category=rapid-rail-kl"
@@ -71,10 +76,10 @@ HEADWAY_SPLIT = 120     # a headway below this is a single trip, not a frequency
 # tunnel ranges, matched by proximity. Names differ between the two, so this is by route, not name.
 OVERPASS_MIRRORS = [
     "https://overpass-api.de/api/interpreter",
-    "https://overpass.private.coffee/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
 ]
-OVERPASS_TIMEOUT = 180
+OVERPASS_TIMEOUT = 120
 OSM_BBOX = (2.90, 101.30, 3.50, 102.00)   # south, west, north, east
 
 
@@ -132,6 +137,40 @@ def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 # --------------------------------------------------------------------------- OSM
 
+def osm_from_cache() -> list[dict] | None:
+    """The OSM ways from a previous successful run, or None.
+
+    A cached copy is preferred over no heights but never over fresh ones: the caller tries Overpass
+    first. OSM rail geometry changes on the order of months, so a cache a few weeks old is reliable.
+    """
+    if not OSM_CACHE.exists():
+        return None
+    try:
+        payload = json.loads(OSM_CACHE.read_text())
+    except (OSError, ValueError):
+        return None
+    ways = payload.get("ways") or []
+    if not ways:
+        return None
+    age_days = (time.time() - payload.get("fetched", 0)) / 86400
+    print(f"  osm: {len(ways)} ways from cache ({age_days:.0f} days old)")
+    return ways
+
+
+def osm_to_cache(ways: list[dict]) -> None:
+    """Store the raw ways so the next run does not depend on Overpass being up."""
+    try:
+        OSM_CACHE.parent.mkdir(parents=True, exist_ok=True)
+        OSM_CACHE.write_text(
+            json.dumps(
+                {"fetched": time.time(), "attribution": "© OpenStreetMap contributors (ODbL)", "ways": ways},
+                separators=(",", ":"),
+            )
+        )
+    except OSError as exc:
+        print(f"  osm: could not write the cache ({exc})")
+
+
 def osm_via_overpass() -> list[dict] | None:
     """Rail ways with a height hint, or None when every mirror is unreachable.
 
@@ -148,8 +187,15 @@ def osm_via_overpass() -> list[dict] | None:
     for url in OVERPASS_MIRRORS:
         try:
             body = urllib.parse.urlencode({"data": query}).encode()
+            # Overpass answers 406 to a request with no Accept header, and blocks bare client
+            # strings, so both are set explicitly. This was the reason every mirror looked dead.
             req = urllib.request.Request(
-                url, data=body, headers={"User-Agent": "portfolio-shapes3d/1.0"}
+                url,
+                data=body,
+                headers={
+                    "User-Agent": "portfolio-astro/1.0 (Klang Valley transit map)",
+                    "Accept": "application/json",
+                },
             )
             with urllib.request.urlopen(req, timeout=OVERPASS_TIMEOUT + 30) as res:
                 payload = json.loads(res.read())
@@ -169,7 +215,8 @@ def osm_via_overpass() -> list[dict] | None:
                 return ways
             print(f"  osm: {url.split('/')[2]} answered with no ways, trying next")
         except Exception as exc:                      # noqa: BLE001 - any failure means "try the next"
-            print(f"  osm: {url.split('/')[2]} failed ({type(exc).__name__}), trying next")
+            detail = str(exc)[:80] or type(exc).__name__
+            print(f"  osm: {url.split('/')[2]} failed ({detail}), trying next")
     return None
 
 
@@ -309,6 +356,18 @@ def build_direction(
     if run_start is not None and dist[-1] - run_start > 40:
         tunnels.append([round(run_start, 1), round(dist[-1], 1)])
 
+    # OSM splits a tunnel into a separate way at every change: a station box, a cross-passage, a
+    # change of layer tag. One physical tunnel therefore arrives as a dozen short ranges with gaps of
+    # a few metres between them. Joining anything separated by under 150 m turns that back into the
+    # single tunnel a rider experiences.
+    merged: list[list[float]] = []
+    for start, end in tunnels:
+        if merged and start - merged[-1][1] < 150:
+            merged[-1][1] = end
+        else:
+            merged.append([start, end])
+    tunnels = merged
+
     return {"path": path, "dist": dist, "stopAlong": stop_along, "tunnels": tunnels}
 
 
@@ -378,9 +437,28 @@ def main() -> int:
         freq[r["trip_id"]].append(r)
 
     # ---- OSM
+    # A build must never replace real heights with estimates just because a third party is down.
+    # Overpass is intermittent; when it fails this run, the previous file is left exactly as it is
+    # rather than being overwritten with estimates. That keeps a good dataset good across retries.
     ways: list[dict] = []
     if not args.no_osm:
+        # Fresh data first, cache second, previous output third. A cache is better than estimates,
+        # and the previous output is better than overwriting good heights with estimates - Overpass
+        # is at capacity often enough that a build depending on it being up fails at random.
         ways = (osm_via_pbf(args.pbf) if args.pbf else osm_via_overpass()) or []
+        if ways and not args.pbf:
+            osm_to_cache(ways)
+        if not ways:
+            ways = osm_from_cache() or []
+        if not ways and OUT.exists():
+            try:
+                previous = json.loads(OUT.read_text())
+            except (OSError, ValueError):
+                previous = None
+            if previous and previous.get("heightsFrom") == "osm":
+                print("  osm: no fresh data and no cache - the existing file already has OSM")
+                print("       heights, so it is left untouched rather than downgraded")
+                return 0
         if not ways:
             print("  osm: unavailable, heights will be estimated")
 
