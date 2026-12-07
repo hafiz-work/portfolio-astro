@@ -71,9 +71,7 @@ const relative =
   <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
     <BackLink />
     <div class="line-y">
-      <h1
-        class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl"
-      >
+      <h1 class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl">
         <TechHeading
           text="Tarikh Hijri"
           fontSize={96}
@@ -88,18 +86,16 @@ const relative =
       </p>
     </div>
 
-    {
-      error && (
-        <div class="line-y mt-10">
-          <p
-            role="alert"
-            class="mx-2 text-sm/6 font-medium text-red-600 dark:text-red-400"
-          >
-            {error} Dipaparkan: tarikh hari ini.
-          </p>
-        </div>
-      )
-    }
+    {error && (
+      <div class="line-y mt-10">
+        <p
+          role="alert"
+          class="mx-2 text-sm/6 font-medium text-red-600 dark:text-red-400"
+        >
+          {error} Dipaparkan: tarikh hari ini.
+        </p>
+      </div>
+    )}
 
     <div class="line-y mt-10">
       <div class="mx-2">
@@ -132,7 +128,9 @@ const relative =
           action="/tarikh-hijri"
           class="bg-white px-4 py-5 sm:px-6 dark:bg-gray-950"
         >
-          <label for="masihi-text" class="eyebrow">Masihi → Hijri</label>
+          <label for="masihi-text" class="eyebrow">
+            Masihi → Hijri
+          </label>
           <DatePicker
             id="masihi"
             name="masihi"
@@ -142,9 +140,9 @@ const relative =
             value={r.masihi}
             class="mt-3"
           />
-          <button type="submit" class="btn-pill btn-pill-primary mt-4"
-            >Tukar ke Hijri</button
-          >
+          <button type="submit" class="btn-pill btn-pill-primary mt-4">
+            Tukar ke Hijri
+          </button>
         </form>
         <form
           method="get"
@@ -153,7 +151,9 @@ const relative =
         >
           <p class="eyebrow">Hijri → Masihi</p>
           <div class="mt-3 grid grid-cols-4 gap-2">
-            <label class="sr-only" for="hd">Hari</label>
+            <label class="sr-only" for="hd">
+              Hari
+            </label>
             <input
               id="hd"
               name="hd"
@@ -164,7 +164,9 @@ const relative =
               value={rd}
               class="field"
             />
-            <label class="sr-only" for="hm">Bulan</label>
+            <label class="sr-only" for="hm">
+              Bulan
+            </label>
             <Combobox
               id="hm"
               name="hm"
@@ -179,7 +181,9 @@ const relative =
                 hint: String(i + 1),
               }))}
             />
-            <label class="sr-only" for="hy">Tahun</label>
+            <label class="sr-only" for="hy">
+              Tahun
+            </label>
             <input
               id="hy"
               name="hy"
@@ -191,17 +195,21 @@ const relative =
               class="field"
             />
           </div>
-          <button type="submit" class="btn-pill btn-pill-primary mt-4"
-            >Tukar ke Masihi</button
-          >
+          <button type="submit" class="btn-pill btn-pill-primary mt-4">
+            Tukar ke Masihi
+          </button>
         </form>
       </div>
     </div>
 
     <div class="line-y mt-4">
       <div class="mx-2 flex flex-wrap gap-2">
-        <a href="/tarikh-hijri" class="btn-pill btn-pill-ghost">Hari ini</a>
-        <a href="/kiraan-detik" class="btn-pill btn-pill-ghost">Kiraan Detik</a>
+        <a href="/tarikh-hijri" class="btn-pill btn-pill-ghost">
+          Hari ini
+        </a>
+        <a href="/kiraan-detik" class="btn-pill btn-pill-ghost">
+          Kiraan Detik
+        </a>
       </div>
     </div>
 

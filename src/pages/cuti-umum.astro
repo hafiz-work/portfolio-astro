@@ -38,9 +38,7 @@ const left = (d: number) =>
   <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
     <BackLink />
     <div class="line-y">
-      <h1
-        class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl"
-      >
+      <h1 class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl">
         <TechHeading
           text="Cuti Umum"
           fontSize={96}
@@ -57,7 +55,9 @@ const left = (d: number) =>
 
     <div class="line-y mt-10">
       <form method="get" class="mx-2 flex flex-wrap items-center gap-3">
-        <label for="negeri" class="text-sm/6 font-medium">Negeri</label>
+        <label for="negeri" class="text-sm/6 font-medium">
+          Negeri
+        </label>
         <Combobox
           id="negeri"
           name="negeri"
@@ -71,23 +71,23 @@ const left = (d: number) =>
         />
         <input type="hidden" name="tahun" value={tahun.year} />
         <noscript>
-          <button type="submit" class="btn-pill btn-pill-primary">Tukar</button>
+          <button type="submit" class="btn-pill btn-pill-primary">
+            Tukar
+          </button>
         </noscript>
         <nav aria-label="Tahun" class="flex gap-2">
-          {
-            CUTI_UMUM.map((t) => (
-              <a
-                href={`?negeri=${negeri}&tahun=${t.year}`}
-                aria-current={t.year === tahun.year ? "page" : undefined}
-                class:list={[
-                  "btn-pill",
-                  t.year === tahun.year ? "btn-pill-primary" : "btn-pill-ghost",
-                ]}
-              >
-                {t.year}
-              </a>
-            ))
-          }
+          {CUTI_UMUM.map((t) => (
+            <a
+              href={`?negeri=${negeri}&tahun=${t.year}`}
+              aria-current={t.year === tahun.year ? "page" : undefined}
+              class:list={[
+                "btn-pill",
+                t.year === tahun.year ? "btn-pill-primary" : "btn-pill-ghost",
+              ]}
+            >
+              {t.year}
+            </a>
+          ))}
         </nav>
       </form>
     </div>
@@ -95,26 +95,23 @@ const left = (d: number) =>
     <div class="line-y mt-10">
       <div class="mx-2">
         <p class="eyebrow">Cuti umum seterusnya · {nama}</p>
-        {
-          next ? (
-            <>
-              <p class="mt-2 text-3xl font-medium tracking-tight text-balance">
-                {next.names.join(" · ")}
-              </p>
-              <p class="mt-1 text-sm/6 text-gray-600 dark:text-gray-400">
-                {tarikh(next.date)}
-              </p>
-              <p class="mt-6 text-6xl font-medium tracking-tighter text-sky-600 tabular-nums dark:text-sky-400">
-                {left(next.daysLeft)}
-              </p>
-            </>
-          ) : (
-            <p class="mt-2 text-sm/6 text-gray-600 dark:text-gray-400">
-              Jadual tahun berikutnya belum diterbitkan oleh Bahagian Kabinet
-              JPM.
+        {next ? (
+          <>
+            <p class="mt-2 text-3xl font-medium tracking-tight text-balance">
+              {next.names.join(" · ")}
             </p>
-          )
-        }
+            <p class="mt-1 text-sm/6 text-gray-600 dark:text-gray-400">
+              {tarikh(next.date)}
+            </p>
+            <p class="mt-6 text-6xl font-medium tracking-tighter text-sky-600 tabular-nums dark:text-sky-400">
+              {left(next.daysLeft)}
+            </p>
+          </>
+        ) : (
+          <p class="mt-2 text-sm/6 text-gray-600 dark:text-gray-400">
+            Jadual tahun berikutnya belum diterbitkan oleh Bahagian Kabinet JPM.
+          </p>
+        )}
       </div>
     </div>
 
@@ -123,41 +120,37 @@ const left = (d: number) =>
         {nama}
         {tahun.year} · {senarai.length} hari kelepasan am
       </h2>
-      <ol
-        class="mt-4 divide-y divide-gray-950/5 border-y border-gray-950/5 dark:divide-white/10 dark:border-white/10"
-      >
-        {
-          senarai.map((c) => (
-            <li
-              class:list={[
-                "flex flex-wrap items-baseline gap-x-4 gap-y-1 px-2 py-3",
-                c.date < today && "text-gray-400 dark:text-gray-600",
-                c.date === today && "bg-sky-500/5 dark:bg-sky-400/10",
-              ]}
-              aria-current={c.date === today ? "date" : undefined}
+      <ol class="mt-4 divide-y divide-gray-950/5 border-y border-gray-950/5 dark:divide-white/10 dark:border-white/10">
+        {senarai.map((c) => (
+          <li
+            class:list={[
+              "flex flex-wrap items-baseline gap-x-4 gap-y-1 px-2 py-3",
+              c.date < today && "text-gray-400 dark:text-gray-600",
+              c.date === today && "bg-sky-500/5 dark:bg-sky-400/10",
+            ]}
+            aria-current={c.date === today ? "date" : undefined}
+          >
+            <time
+              datetime={c.date}
+              class="w-44 shrink-0 text-sm/6 tabular-nums"
             >
-              <time
-                datetime={c.date}
-                class="w-44 shrink-0 text-sm/6 tabular-nums"
-              >
-                {tarikh(c.date)}
-              </time>
-              <span class="min-w-0 flex-1 font-medium">
-                {c.name}
-                {c.date === today && (
-                  <span class="ml-2 rounded-full bg-sky-500/10 px-2 font-mono text-[10px]/5 tracking-widest text-sky-700 uppercase dark:text-sky-400">
-                    Hari ini
-                  </span>
-                )}
-                {c.tentative && (
-                  <span class="mt-0.5 block text-xs/5 font-normal text-gray-500">
-                    Tertakluk kepada perubahan *
-                  </span>
-                )}
-              </span>
-            </li>
-          ))
-        }
+              {tarikh(c.date)}
+            </time>
+            <span class="min-w-0 flex-1 font-medium">
+              {c.name}
+              {c.date === today && (
+                <span class="ml-2 rounded-full bg-sky-500/10 px-2 font-mono text-[10px]/5 tracking-widest text-sky-700 uppercase dark:text-sky-400">
+                  Hari ini
+                </span>
+              )}
+              {c.tentative && (
+                <span class="mt-0.5 block text-xs/5 font-normal text-gray-500">
+                  Tertakluk kepada perubahan *
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
       </ol>
       <div class="mx-2 mt-3 space-y-1 text-xs/5 text-gray-500">
         <p>
@@ -169,11 +162,14 @@ const left = (d: number) =>
           negeri, jadi kedua-duanya tidak dipaparkan di sini.
         </p>
         <p>
-          Cuti sekolah? Lihat <a
+          Cuti sekolah? Lihat{" "}
+          <a
             href={`/takwim-sekolah?negeri=${negeri}`}
             class="text-sky-700 underline dark:text-sky-400"
-            >Takwim Persekolahan</a
-          >.
+          >
+            Takwim Persekolahan
+          </a>
+          .
         </p>
       </div>
     </div>

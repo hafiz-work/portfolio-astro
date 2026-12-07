@@ -89,9 +89,7 @@ const historyCols = FUELS.filter((f) =>
   <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
     <BackLink />
     <div class="line-y">
-      <h1
-        class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl"
-      >
+      <h1 class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl">
         <TechHeading
           text="Harga Minyak"
           fontSize={96}
@@ -105,193 +103,189 @@ const historyCols = FUELS.filter((f) =>
         Harga runcit minyak di Malaysia minggu ini, seliter.
       </p>
     </div>
-    {
-      now && (
-        <div class="line-y mt-4">
-          <p class="mx-2 font-mono text-sm/6 tracking-widest text-gray-500 uppercase">
-            Berkuat kuasa {period}
-          </p>
-        </div>
-      )
-    }
+    {now && (
+      <div class="line-y mt-4">
+        <p class="mx-2 font-mono text-sm/6 tracking-widest text-gray-500 uppercase">
+          Berkuat kuasa {period}
+        </p>
+      </div>
+    )}
 
-    {
-      now ? (
-        <>
-          {[
-            { title: "Harga utama", items: main },
-            { title: "Harga bersubsidi", items: subsidised },
-          ]
-            .filter((g) => g.items.length)
-            .map((g) => (
-              <>
-                <div class="line-y mt-10">
-                  <p class="eyebrow mx-2">{g.title}</p>
-                </div>
-                <div class="line-y mt-4">
-                  <dl class="grid grid-cols-2 gap-px bg-gray-950/5 sm:grid-cols-4 dark:bg-white/10">
-                    {g.items.map((f) => (
-                      <div class="bg-white px-4 py-6 sm:px-6 dark:bg-gray-950">
-                        <dt class="sm:min-h-10">
-                          <span class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
-                            {f.label}
-                          </span>
-                          {f.note && (
-                            <span class="block text-xs/5 text-gray-500 dark:text-gray-400">
-                              {f.note}
-                            </span>
-                          )}
-                        </dt>
-                        <dd class="mt-2 text-4xl font-medium tracking-tighter tabular-nums">
-                          {rm(f.price)}
-                        </dd>
-                        <dd
-                          class:list={[
-                            "mt-2 text-xs/5 font-medium tabular-nums",
-                            f.change == null || f.change === 0
-                              ? "text-gray-500 dark:text-gray-400"
-                              : f.change > 0
-                                ? "text-red-600 dark:text-red-400"
-                                : "text-emerald-600 dark:text-emerald-400",
-                          ]}
-                        >
-                          {f.change == null
-                            ? ""
-                            : f.change === 0
-                              ? "Tiada perubahan"
-                              : `${f.change > 0 ? "▲ naik" : "▼ turun"} ${rm(Math.abs(f.change))}`}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              </>
-            ))}
-
-          {chart.length > 0 && (
+    {now ? (
+      <>
+        {[
+          { title: "Harga utama", items: main },
+          { title: "Harga bersubsidi", items: subsidised },
+        ]
+          .filter((g) => g.items.length)
+          .map((g) => (
             <>
               <div class="line-y mt-10">
-                <p class="eyebrow mx-2">Trend {oldestFirst.length} minggu</p>
+                <p class="eyebrow mx-2">{g.title}</p>
               </div>
               <div class="line-y mt-4">
-                <div class="mx-2">
-                  <ul class="flex flex-wrap gap-x-5 gap-y-1 text-xs/5 text-gray-600 dark:text-gray-400">
-                    {chart.map((s) => (
-                      <li class="flex items-center gap-2">
-                        <svg width="20" height="6" aria-hidden="true">
-                          <line
-                            x1="1"
-                            y1="3"
-                            x2="19"
-                            y2="3"
-                            stroke={s.color}
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-dasharray={s.dash || undefined}
-                          />
-                        </svg>
-                        {s.label}
-                      </li>
-                    ))}
-                  </ul>
-                  <LineChart
-                    id="fuel-chart"
-                    class="mt-3"
-                    height={220}
-                    left={56}
-                    title={`Harga minyak seliter, ${oldestFirst.length} minggu (RM)`}
-                    desc={chartDesc}
-                    series={chart}
-                    xLabels={oldestFirst.map((w) =>
-                      formatIsoMs(w.date, { day: "numeric", month: "short" }),
-                    )}
-                    xEvery={3}
-                    yLabel={(t: number) => `RM ${t.toFixed(2)}`}
-                  />
-                  <p class="mt-2 text-xs/5 text-gray-500 dark:text-gray-400">
-                    Harga seliter. Butiran setiap minggu dalam jadual di bawah.
-                  </p>
-                </div>
+                <dl class="grid grid-cols-2 gap-px bg-gray-950/5 sm:grid-cols-4 dark:bg-white/10">
+                  {g.items.map((f) => (
+                    <div class="bg-white px-4 py-6 sm:px-6 dark:bg-gray-950">
+                      <dt class="sm:min-h-10">
+                        <span class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
+                          {f.label}
+                        </span>
+                        {f.note && (
+                          <span class="block text-xs/5 text-gray-500 dark:text-gray-400">
+                            {f.note}
+                          </span>
+                        )}
+                      </dt>
+                      <dd class="mt-2 text-4xl font-medium tracking-tighter tabular-nums">
+                        {rm(f.price)}
+                      </dd>
+                      <dd
+                        class:list={[
+                          "mt-2 text-xs/5 font-medium tabular-nums",
+                          f.change == null || f.change === 0
+                            ? "text-gray-500 dark:text-gray-400"
+                            : f.change > 0
+                              ? "text-red-600 dark:text-red-400"
+                              : "text-emerald-600 dark:text-emerald-400",
+                        ]}
+                      >
+                        {f.change == null
+                          ? ""
+                          : f.change === 0
+                            ? "Tiada perubahan"
+                            : `${f.change > 0 ? "▲ naik" : "▼ turun"} ${rm(Math.abs(f.change))}`}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
             </>
-          )}
+          ))}
 
-          <div class="line-y mt-10">
-            <p class="eyebrow mx-2">12 minggu lepas</p>
-          </div>
-          <div class="line-y mt-4 overflow-x-auto">
-            <table class="w-full min-w-xl text-left text-sm/6 tabular-nums">
-              <thead class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
-                <tr class="border-b border-gray-950/5 dark:border-white/10">
-                  <th class="px-2 py-2 font-medium">Berkuat kuasa</th>
+        {chart.length > 0 && (
+          <>
+            <div class="line-y mt-10">
+              <p class="eyebrow mx-2">Trend {oldestFirst.length} minggu</p>
+            </div>
+            <div class="line-y mt-4">
+              <div class="mx-2">
+                <ul class="flex flex-wrap gap-x-5 gap-y-1 text-xs/5 text-gray-600 dark:text-gray-400">
+                  {chart.map((s) => (
+                    <li class="flex items-center gap-2">
+                      <svg width="20" height="6" aria-hidden="true">
+                        <line
+                          x1="1"
+                          y1="3"
+                          x2="19"
+                          y2="3"
+                          stroke={s.color}
+                          stroke-width="2"
+                          stroke-linecap="round"
+                          stroke-dasharray={s.dash || undefined}
+                        />
+                      </svg>
+                      {s.label}
+                    </li>
+                  ))}
+                </ul>
+                <LineChart
+                  id="fuel-chart"
+                  class="mt-3"
+                  height={220}
+                  left={56}
+                  title={`Harga minyak seliter, ${oldestFirst.length} minggu (RM)`}
+                  desc={chartDesc}
+                  series={chart}
+                  xLabels={oldestFirst.map((w) =>
+                    formatIsoMs(w.date, { day: "numeric", month: "short" }),
+                  )}
+                  xEvery={3}
+                  yLabel={(t: number) => `RM ${t.toFixed(2)}`}
+                />
+                <p class="mt-2 text-xs/5 text-gray-500 dark:text-gray-400">
+                  Harga seliter. Butiran setiap minggu dalam jadual di bawah.
+                </p>
+              </div>
+            </div>
+          </>
+        )}
+
+        <div class="line-y mt-10">
+          <p class="eyebrow mx-2">12 minggu lepas</p>
+        </div>
+        <div class="line-y mt-4 overflow-x-auto">
+          <table class="w-full min-w-xl text-left text-sm/6 tabular-nums">
+            <thead class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
+              <tr class="border-b border-gray-950/5 dark:border-white/10">
+                <th class="px-2 py-2 font-medium">Berkuat kuasa</th>
+                {historyCols.map((f) => (
+                  <th class="px-2 py-2 text-right font-medium">
+                    {f.label}
+                    {f.key === "diesel_eastmsia" && " (M. Timur)"}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {weeks.map((w, i) => (
+                <tr
+                  class:list={[
+                    "border-b border-gray-950/5 dark:border-white/10",
+                    i === 0 && "bg-sky-500/5 font-medium dark:bg-sky-400/10",
+                  ]}
+                >
+                  <td class="px-2 py-1.5 whitespace-nowrap">
+                    {formatIsoMs(w.date, {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                    })}
+                  </td>
                   {historyCols.map((f) => (
-                    <th class="px-2 py-2 text-right font-medium">
-                      {f.label}
-                      {f.key === "diesel_eastmsia" && " (M. Timur)"}
-                    </th>
+                    <td class="px-2 py-1.5 text-right">
+                      {w[f.key] == null ? "-" : w[f.key]!.toFixed(2)}
+                    </td>
                   ))}
                 </tr>
-              </thead>
-              <tbody>
-                {weeks.map((w, i) => (
-                  <tr
-                    class:list={[
-                      "border-b border-gray-950/5 dark:border-white/10",
-                      i === 0 && "bg-sky-500/5 font-medium dark:bg-sky-400/10",
-                    ]}
-                  >
-                    <td class="px-2 py-1.5 whitespace-nowrap">
-                      {formatIsoMs(w.date, {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
-                    </td>
-                    {historyCols.map((f) => (
-                      <td class="px-2 py-1.5 text-right">
-                        {w[f.key] == null ? "-" : w[f.key]!.toFixed(2)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div class="line-y mt-4">
-            <p class="mx-2 text-xs/5 text-gray-500 dark:text-gray-400">
-              Harga seliter dalam RM. Sumber:{" "}
-              <a
-                href="https://data.gov.my/data-catalogue/fuelprice"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="link"
-              >
-                {data!.source}
-              </a>
-              {data!.stale &&
-                " (data simpanan - sumber tak dapat dicapai sekarang)"}
-              .
-            </p>
-          </div>
-        </>
-      ) : (
-        <div class="line-y mt-10">
-          <p class="mx-2 text-sm/7 text-gray-600 dark:text-gray-400">
-            Harga minyak tak dapat diambil dari data.gov.my sekarang. Cuba lagi
-            sebentar, atau semak terus di{" "}
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div class="line-y mt-4">
+          <p class="mx-2 text-xs/5 text-gray-500 dark:text-gray-400">
+            Harga seliter dalam RM. Sumber:{" "}
             <a
               href="https://data.gov.my/data-catalogue/fuelprice"
               target="_blank"
               rel="noopener noreferrer"
-              class="font-semibold text-sky-600 hover:underline dark:text-sky-400"
+              class="link"
             >
-              data.gov.my
+              {data!.source}
             </a>
+            {data!.stale &&
+              " (data simpanan - sumber tak dapat dicapai sekarang)"}
             .
           </p>
         </div>
-      )
-    }
+      </>
+    ) : (
+      <div class="line-y mt-10">
+        <p class="mx-2 text-sm/7 text-gray-600 dark:text-gray-400">
+          Harga minyak tak dapat diambil dari data.gov.my sekarang. Cuba lagi
+          sebentar, atau semak terus di{" "}
+          <a
+            href="https://data.gov.my/data-catalogue/fuelprice"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-semibold text-sky-600 hover:underline dark:text-sky-400"
+          >
+            data.gov.my
+          </a>
+          .
+        </p>
+      </div>
+    )}
     <div class="line-y mt-6">
       <Disclaimer
         class="mx-2"

@@ -39,8 +39,10 @@ const hasTerms = Boolean(policy?.termsAndConditions);
       >
         <span
           class="transition-transform group-hover:-translate-x-0.5"
-          aria-hidden="true">&larr;</span
+          aria-hidden="true"
         >
+          &larr;
+        </span>
         cd ../{slug}
       </a>
     </div>
@@ -52,53 +54,49 @@ const hasTerms = Boolean(policy?.termsAndConditions);
     </p>
   </div>
   <div class="line-y mt-2">
-    <h1
-      class="container-main text-4xl/[1.1] font-medium tracking-tighter text-gray-950 sm:text-6xl/[1.05] dark:text-white"
-    >
+    <h1 class="container-main text-4xl/[1.1] font-medium tracking-tighter text-gray-950 sm:text-6xl/[1.05] dark:text-white">
       Terms &amp; Conditions
     </h1>
   </div>
   <div class="h-8"></div>
   <div class="line-y">
     <div class="container-main flex flex-wrap gap-3">
-      <a href={`/projects/${slug}`} class="btn-pill btn-pill-ghost"
-        >Back to project</a
-      >
-      <a href={`/projects/${slug}/privacy`} class="btn-pill btn-pill-ghost"
-        >Privacy Policy</a
-      >
+      <a href={`/projects/${slug}`} class="btn-pill btn-pill-ghost">
+        Back to project
+      </a>
+      <a href={`/projects/${slug}/privacy`} class="btn-pill btn-pill-ghost">
+        Privacy Policy
+      </a>
     </div>
   </div>
   <div class="h-12 sm:h-16"></div>
   <div class="line-y p-2">
-    {
-      hasTerms ? (
-        <div class="frame">
-          <div class="frame-inner p-6 sm:p-10">
-            <div class="mb-6 flex items-center justify-between gap-4">
-              <span class="font-mono text-xs/6 text-gray-500">
-                terms_and_conditions.md
-              </span>
-              <span class="tag">read-only</span>
-            </div>
-            <TextEditor
-              content={policy?.termsAndConditions ?? ""}
-              editable={false}
-              showToolbar={false}
-              client:load
-            />
+    {hasTerms ? (
+      <div class="frame">
+        <div class="frame-inner p-6 sm:p-10">
+          <div class="mb-6 flex items-center justify-between gap-4">
+            <span class="font-mono text-xs/6 text-gray-500">
+              terms_and_conditions.md
+            </span>
+            <span class="tag">read-only</span>
           </div>
+          <TextEditor
+            content={policy?.termsAndConditions ?? ""}
+            editable={false}
+            showToolbar={false}
+            client:load
+          />
         </div>
-      ) : (
-        <div class="pattern flex h-56 flex-col items-center justify-center gap-2 rounded-xl text-center">
-          <p class="rounded-full bg-canvas px-3 py-1 text-sm/6 font-medium text-gray-950 ring-1 ring-gray-950/10 dark:bg-pub-dark dark:text-white dark:ring-white/10">
-            No terms published for this project.
-          </p>
-          <p class="text-xs text-gray-500">
-            Check back later or contact the owner for details.
-          </p>
-        </div>
-      )
-    }
+      </div>
+    ) : (
+      <div class="pattern flex h-56 flex-col items-center justify-center gap-2 rounded-xl text-center">
+        <p class="rounded-full bg-canvas px-3 py-1 text-sm/6 font-medium text-gray-950 ring-1 ring-gray-950/10 dark:bg-pub-dark dark:text-white dark:ring-white/10">
+          No terms published for this project.
+        </p>
+        <p class="text-xs text-gray-500">
+          Check back later or contact the owner for details.
+        </p>
+      </div>
+    )}
   </div>
 </ProjectLayout>

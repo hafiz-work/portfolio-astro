@@ -21,36 +21,32 @@ const projects = await getPublicProjects();
   />
   <div class="h-12"></div>
 
-  <div
-    class="line-y grid grid-flow-dense grid-cols-1 gap-2 p-2 sm:grid-cols-2 lg:grid-cols-3"
-  >
-    {
-      projects.map((project, index) => (
-        <div
-          class:list={["frame", index === 0 && "sm:col-span-2"]}
-          data-reveal
-          style={`--reveal-delay: ${(index % 3) * 70}ms`}
-        >
-          <ProjectCard
-            title={project.title}
-            description={project.description}
-            imageUrl={project.imageUrl}
-            imageVariant={project.imageVariant}
-            previewFrame={project.previewFrame}
-            imageLoading={index === 0 ? "eager" : "lazy"}
-            imageFetchPriority={index === 0 ? "high" : "auto"}
-            tags={
-              project.technologies?.length
-                ? project.technologies
-                : (project.tags ?? [])
-            }
-            link={`/projects/${project.slug}`}
-            year={project.year}
-            projectType={project.projectType}
-            featured={index === 0 && project.featured}
-          />
-        </div>
-      ))
-    }
+  <div class="line-y grid grid-flow-dense grid-cols-1 gap-2 p-2 sm:grid-cols-2 lg:grid-cols-3">
+    {projects.map((project, index) => (
+      <div
+        class:list={["frame", index === 0 && "sm:col-span-2"]}
+        data-reveal
+        style={`--reveal-delay: ${(index % 3) * 70}ms`}
+      >
+        <ProjectCard
+          title={project.title}
+          description={project.description}
+          imageUrl={project.imageUrl}
+          imageVariant={project.imageVariant}
+          previewFrame={project.previewFrame}
+          imageLoading={index === 0 ? "eager" : "lazy"}
+          imageFetchPriority={index === 0 ? "high" : "auto"}
+          tags={
+            project.technologies?.length
+              ? project.technologies
+              : (project.tags ?? [])
+          }
+          link={`/projects/${project.slug}`}
+          year={project.year}
+          projectType={project.projectType}
+          featured={index === 0 && project.featured}
+        />
+      </div>
+    ))}
   </div>
 </ProjectLayout>

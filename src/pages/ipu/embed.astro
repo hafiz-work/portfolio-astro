@@ -46,49 +46,43 @@ const town = station?.location.split(",")[0].trim() ?? "";
 >
   <!-- tema=gelap|terang overrides the visitor's system theme (auto = follow it). -->
   <script is:inline data-tema={tema} set:html={embedTema} />
-  <main
-    class="min-h-dvh bg-white p-4 text-gray-950 dark:bg-gray-950 dark:text-white"
-  >
-    <p
-      class="font-mono text-[11px]/5 tracking-widest text-sky-600 uppercase dark:text-sky-400"
-    >
+  <main class="min-h-dvh bg-white p-4 text-gray-950 dark:bg-gray-950 dark:text-white">
+    <p class="font-mono text-[11px]/5 tracking-widest text-sky-600 uppercase dark:text-sky-400">
       Kualiti udara · IPU
     </p>
-    {
-      station ? (
-        <>
-          <p class="truncate text-sm/6 font-medium" title={station.place}>
-            {town}, {station.state}
-          </p>
-          <div class="mt-3 flex items-center gap-4">
-            <span
-              class:list={[
-                "flex size-16 shrink-0 items-center justify-center rounded-xl text-2xl font-semibold tabular-nums",
-                band
-                  ? TONE[band.tone]
-                  : "bg-gray-950/5 text-gray-500 dark:bg-white/10",
-              ]}
-            >
-              {station.api ?? "-"}
-            </span>
-            <div>
-              <p class="text-lg/6 font-medium">
-                {band ? band.label : "Tiada bacaan"}
-              </p>
-              <p class="text-xs/5 text-gray-500 dark:text-gray-400">
-                {station.pollutant && `${station.pollutant} · `}
-                {time}
-                {data?.stale && " · data simpanan"}
-              </p>
-            </div>
-          </div>
-        </>
-      ) : (
-        <p class="mt-3 text-sm/6 text-gray-600 dark:text-gray-400">
-          Bacaan IPU tak dapat diambil sekarang.
+    {station ? (
+      <>
+        <p class="truncate text-sm/6 font-medium" title={station.place}>
+          {town}, {station.state}
         </p>
-      )
-    }
+        <div class="mt-3 flex items-center gap-4">
+          <span
+            class:list={[
+              "flex size-16 shrink-0 items-center justify-center rounded-xl text-2xl font-semibold tabular-nums",
+              band
+                ? TONE[band.tone]
+                : "bg-gray-950/5 text-gray-500 dark:bg-white/10",
+            ]}
+          >
+            {station.api ?? "-"}
+          </span>
+          <div>
+            <p class="text-lg/6 font-medium">
+              {band ? band.label : "Tiada bacaan"}
+            </p>
+            <p class="text-xs/5 text-gray-500 dark:text-gray-400">
+              {station.pollutant && `${station.pollutant} · `}
+              {time}
+              {data?.stale && " · data simpanan"}
+            </p>
+          </div>
+        </div>
+      </>
+    ) : (
+      <p class="mt-3 text-sm/6 text-gray-600 dark:text-gray-400">
+        Bacaan IPU tak dapat diambil sekarang.
+      </p>
+    )}
     <a
       href={`https://hafizbahtiar.com/ipu${station ? `#stesen-${station.id}` : ""}`}
       target="_blank"
@@ -105,8 +99,9 @@ const town = station?.location.split(",")[0].trim() ?? "";
         target="_blank"
         rel="noopener"
         class="underline underline-offset-2 hover:text-sky-600 dark:hover:text-sky-400"
-        >Penafian</a
       >
+        Penafian
+      </a>
     </p>
   </main>
 </CoreLayout>

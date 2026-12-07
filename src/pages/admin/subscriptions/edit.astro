@@ -48,7 +48,9 @@ const CHECKBOX =
         <h3 class="admin-card-title">Service</h3>
         <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div class="space-y-2">
-            <label class="admin-label" for="sub-name">Name</label>
+            <label class="admin-label" for="sub-name">
+              Name
+            </label>
             <input
               id="sub-name"
               name="name"
@@ -58,7 +60,9 @@ const CHECKBOX =
             />
           </div>
           <div class="space-y-2">
-            <label class="admin-label" for="sub-plan">Plan</label>
+            <label class="admin-label" for="sub-plan">
+              Plan
+            </label>
             <input
               id="sub-plan"
               name="plan"
@@ -67,7 +71,9 @@ const CHECKBOX =
             />
           </div>
           <div class="space-y-2 md:col-span-2">
-            <label class="admin-label" for="sub-url">Dashboard link</label>
+            <label class="admin-label" for="sub-url">
+              Dashboard link
+            </label>
             <input
               id="sub-url"
               name="vendorUrl"
@@ -86,7 +92,9 @@ const CHECKBOX =
           />
           <div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-4">
             <div class="space-y-2">
-              <label class="admin-label" for="sub-cost">Cost per period</label>
+              <label class="admin-label" for="sub-cost">
+                Cost per period
+              </label>
               <input
                 id="sub-cost"
                 name="cost"
@@ -108,18 +116,21 @@ const CHECKBOX =
           <DateInput label="Renews on" name="renewsOn" />
           <label class="flex items-center gap-3 self-end pb-2">
             <input type="checkbox" name="active" checked class={CHECKBOX} />
-            <span class="text-sm text-gray-700 dark:text-gray-300"
-              >Active (off = metered calls stop)</span
-            >
+            <span class="text-sm text-gray-700 dark:text-gray-300">
+              Active (off = metered calls stop)
+            </span>
           </label>
           <div class="space-y-2 md:col-span-2">
-            <label class="admin-label" for="sub-notes">Notes</label>
+            <label class="admin-label" for="sub-notes">
+              Notes
+            </label>
             <textarea
               id="sub-notes"
               name="notes"
               maxlength="1000"
               rows="3"
-              class="admin-input"></textarea>
+              class="admin-input"
+            ></textarea>
           </div>
         </div>
       </section>
@@ -140,7 +151,9 @@ const CHECKBOX =
             class="w-full"
           />
           <div class="space-y-2">
-            <label class="admin-label" for="sub-cap">Monthly cap (calls)</label>
+            <label class="admin-label" for="sub-cap">
+              Monthly cap (calls)
+            </label>
             <input
               id="sub-cap"
               name="monthlyCap"
@@ -151,9 +164,9 @@ const CHECKBOX =
             />
           </div>
           <div class="space-y-2">
-            <label class="admin-label" for="sub-free"
-              >Free calls per month</label
-            >
+            <label class="admin-label" for="sub-free">
+              Free calls per month
+            </label>
             <input
               id="sub-free"
               name="freeUnits"
@@ -164,9 +177,9 @@ const CHECKBOX =
             />
           </div>
           <div class="space-y-2">
-            <label class="admin-label" for="sub-price"
-              >Price per 1,000 calls</label
-            >
+            <label class="admin-label" for="sub-price">
+              Price per 1,000 calls
+            </label>
             <input
               id="sub-price"
               name="unitPrice"

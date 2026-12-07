@@ -43,9 +43,7 @@ const row = "flex items-baseline justify-between gap-4 px-2 py-3";
   <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
     <BackLink />
     <div class="line-y">
-      <h1
-        class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl"
-      >
+      <h1 class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl">
         <TechHeading
           text="Kalkulator Gaji"
           fontSize={96}
@@ -91,7 +89,9 @@ const row = "flex items-baseline justify-between gap-4 px-2 py-3";
           />
         </label>
         <div class="grid gap-1.5">
-          <label for="kwsp-status" class="text-sm/6 font-medium">Status</label>
+          <label for="kwsp-status" class="text-sm/6 font-medium">
+            Status
+          </label>
           <Combobox
             id="kwsp-status"
             listLabel="Status"
@@ -108,9 +108,7 @@ const row = "flex items-baseline justify-between gap-4 px-2 py-3";
             ]}
           />
         </div>
-        <label
-          class="flex items-center gap-2 text-sm/6 font-medium sm:col-span-2"
-        >
+        <label class="flex items-center gap-2 text-sm/6 font-medium sm:col-span-2">
           <input
             id="kwsp-umur60"
             type="checkbox"
@@ -123,8 +121,9 @@ const row = "flex items-baseline justify-between gap-4 px-2 py-3";
           PCB (potongan cukai bulanan)
         </h2>
         <div class="grid gap-1.5">
-          <label for="pcb-bulan" class="text-sm/6 font-medium">Bulan gaji</label
-          >
+          <label for="pcb-bulan" class="text-sm/6 font-medium">
+            Bulan gaji
+          </label>
           <Combobox
             id="pcb-bulan"
             listLabel="Bulan gaji"
@@ -143,9 +142,9 @@ const row = "flex items-baseline justify-between gap-4 px-2 py-3";
           Pemastautin cukai Malaysia
         </label>
         <div class="grid gap-1.5 sm:col-span-2" data-resident>
-          <label for="pcb-kategori" class="text-sm/6 font-medium"
-            >Taraf (kategori PCB)</label
-          >
+          <label for="pcb-kategori" class="text-sm/6 font-medium">
+            Taraf (kategori PCB)
+          </label>
           <Combobox
             id="pcb-kategori"
             listLabel="Taraf"
@@ -162,27 +161,25 @@ const row = "flex items-baseline justify-between gap-4 px-2 py-3";
             ]}
           />
         </div>
-        {
-          ANAK.map(([id, label]) => (
-            <label
-              class="grid gap-1.5 text-sm/6 font-medium"
-              data-resident
-              data-anak
-            >
-              {label}
-              <input
-                id={`pcb-${id}`}
-                type="number"
-                inputmode="numeric"
-                min="0"
-                max="20"
-                step="1"
-                value="0"
-                class="field h-10"
-              />
-            </label>
-          ))
-        }
+        {ANAK.map(([id, label]) => (
+          <label
+            class="grid gap-1.5 text-sm/6 font-medium"
+            data-resident
+            data-anak
+          >
+            {label}
+            <input
+              id={`pcb-${id}`}
+              type="number"
+              inputmode="numeric"
+              min="0"
+              max="20"
+              step="1"
+              value="0"
+              class="field h-10"
+            />
+          </label>
+        ))}
         <label
           class="flex items-center gap-2 text-sm/6 font-medium"
           data-resident
@@ -207,11 +204,11 @@ const row = "flex items-baseline justify-between gap-4 px-2 py-3";
           data-resident
         >
           Potongan dibenarkan (TP1) bulan ini (RM)
-          <span class="text-xs/5 font-normal text-gray-500"
-            >Contoh: insurans hayat/takaful, SSPN, yuran pengajian sendiri,
+          <span class="text-xs/5 font-normal text-gray-500">
+            Contoh: insurans hayat/takaful, SSPN, yuran pengajian sendiri,
             perubatan ibu bapa - dalam had pelepasan LHDN. Bulan-bulan sebelum
-            ini dianggap tiada.</span
-          >
+            ini dianggap tiada.
+          </span>
           <input
             id="pcb-tp1"
             type="number"
@@ -240,8 +237,7 @@ const row = "flex items-baseline justify-between gap-4 px-2 py-3";
           id="kwsp-error"
           role="alert"
           class="text-sm/6 font-medium text-red-600 empty:hidden sm:col-span-2 dark:text-red-400"
-        >
-        </p>
+        ></p>
         <ResetButton class="sm:col-span-2" />
       </form>
     </div>
@@ -253,67 +249,91 @@ const row = "flex items-baseline justify-between gap-4 px-2 py-3";
       >
         <div class={row}>
           <dt class="text-gray-600 dark:text-gray-400">Jadual Ketiga</dt>
-          <dd id="kwsp-bahagian" class="font-medium">-</dd>
+          <dd id="kwsp-bahagian" class="font-medium">
+            -
+          </dd>
         </div>
         <div class={row} data-split>
           <dt class="text-gray-600 dark:text-gray-400">Caruman majikan</dt>
-          <dd id="kwsp-majikan" class="font-medium">-</dd>
+          <dd id="kwsp-majikan" class="font-medium">
+            -
+          </dd>
         </div>
         <div class={row} data-split>
           <dt class="text-gray-600 dark:text-gray-400">Caruman pekerja</dt>
-          <dd id="kwsp-pekerja" class="font-medium">-</dd>
+          <dd id="kwsp-pekerja" class="font-medium">
+            -
+          </dd>
         </div>
         <div class={row}>
           <dt class="text-gray-600 dark:text-gray-400">Jumlah caruman</dt>
-          <dd id="kwsp-jumlah" class="font-medium">-</dd>
+          <dd id="kwsp-jumlah" class="font-medium">
+            -
+          </dd>
         </div>
         <div class={row}>
           <dt class="text-gray-600 dark:text-gray-400">PCB</dt>
-          <dd id="kwsp-pcb" class="font-medium">-</dd>
+          <dd id="kwsp-pcb" class="font-medium">
+            -
+          </dd>
         </div>
         <div class={row} id="baris-pcbbonus" hidden>
           <dt class="text-gray-600 dark:text-gray-400">
             PCB atas bonus
-            <span class="block text-xs/5 text-gray-500"
-              >sebahagian daripada PCB di atas; baki bonus = bonus − KWSP bonus
-              − PCB bonus</span
-            >
+            <span class="block text-xs/5 text-gray-500">
+              sebahagian daripada PCB di atas; baki bonus = bonus − KWSP bonus −
+              PCB bonus
+            </span>
           </dt>
-          <dd id="kwsp-pcbbonus" class="font-medium">-</dd>
+          <dd id="kwsp-pcbbonus" class="font-medium">
+            -
+          </dd>
         </div>
         <div class={row}>
           <dt class="text-gray-600 dark:text-gray-400">Zakat</dt>
-          <dd id="kwsp-zakat" class="font-medium">-</dd>
+          <dd id="kwsp-zakat" class="font-medium">
+            -
+          </dd>
         </div>
         <div class={row}>
           <dt class="text-gray-600 dark:text-gray-400">
             PERKESO majikan
-            <span id="perkeso-jenis" class="block text-xs/5 text-gray-500"
+            <span
+              id="perkeso-jenis"
+              class="block text-xs/5 text-gray-500"
             ></span>
           </dt>
-          <dd id="kwsp-perkesomajikan" class="font-medium">-</dd>
+          <dd id="kwsp-perkesomajikan" class="font-medium">
+            -
+          </dd>
         </div>
         <div class={row}>
           <dt class="text-gray-600 dark:text-gray-400">
             PERKESO pekerja
-            <span id="perkeso-skbbk" class="block text-xs/5 text-gray-500"
+            <span
+              id="perkeso-skbbk"
+              class="block text-xs/5 text-gray-500"
             ></span>
           </dt>
-          <dd id="kwsp-perkesopekerja" class="font-medium">-</dd>
+          <dd id="kwsp-perkesopekerja" class="font-medium">
+            -
+          </dd>
         </div>
         <div class={row}>
           <dt class="text-gray-600 dark:text-gray-400">
             SIP majikan / pekerja
             <span id="sip-nota" class="block text-xs/5 text-gray-500"></span>
           </dt>
-          <dd id="kwsp-sip" class="font-medium">-</dd>
+          <dd id="kwsp-sip" class="font-medium">
+            -
+          </dd>
         </div>
         <div class={row} data-split>
           <dt class="text-gray-600 dark:text-gray-400">
             Gaji bersih
-            <span class="block text-xs/5 text-gray-500"
-              >gaji + bonus, selepas KWSP, PCB, zakat, PERKESO dan SIP pekerja</span
-            >
+            <span class="block text-xs/5 text-gray-500">
+              gaji + bonus, selepas KWSP, PCB, zakat, PERKESO dan SIP pekerja
+            </span>
           </dt>
           <dd
             id="kwsp-bersih"
@@ -345,33 +365,49 @@ const row = "flex items-baseline justify-between gap-4 px-2 py-3";
 
     <div class="line-y mt-6">
       <p class="mx-2 text-sm/6 text-gray-600 dark:text-gray-400">
-        Sumber: <a
+        Sumber:{" "}
+        <a
           href={KWSP_URL}
           target="_blank"
           rel="noopener noreferrer"
-          class="link">Jadual Ketiga KWSP</a
-        >, berkuat kuasa bagi gaji Oktober 2025 dan seterusnya. Gaji sehingga
+          class="link"
+        >
+          Jadual Ketiga KWSP
+        </a>
+        , berkuat kuasa bagi gaji Oktober 2025 dan seterusnya. Gaji sehingga
         RM20,000 ikut jadual julat gaji; atas RM20,000 ikut peratus, dibundarkan
-        ke ringgit seterusnya. PCB mengikut <a
+        ke ringgit seterusnya. PCB mengikut{" "}
+        <a
           href={PCB_2026.url}
           target="_blank"
           rel="noopener noreferrer"
-          class="link">spesifikasi PCB {PCB_2026.tahun} LHDN</a
-        > (gaji sama setiap bulan dari Januari). Semak dengan <a
+          class="link"
+        >
+          spesifikasi PCB {PCB_2026.tahun} LHDN
+        </a>{" "}
+        (gaji sama setiap bulan dari Januari). Semak dengan{" "}
+        <a
           href={LHDN_CALC_URL}
           target="_blank"
           rel="noopener noreferrer"
-          class="link">kalkulator PCB LHDN</a
-        >. PERKESO dan SIP ikut <a
+          class="link"
+        >
+          kalkulator PCB LHDN
+        </a>
+        . PERKESO dan SIP ikut{" "}
+        <a
           href={PERKESO_URL}
           target="_blank"
           rel="noopener noreferrer"
-          class="link">jadual caruman PERKESO</a
-        > (had siling gaji RM6,000; bonus tahunan bukan gaji bagi PERKESO dan SIP);
-        syer pekerja Skim LINDUNG 24 Jam (0.75%) bermula gaji Jun 2026. Bonus: KWSP
-        atas gaji + bonus; PCB ikut formula saraan tambahan LHDN (dengan anggapan
-        tiada bonus dalam bulan sebelum ini). Umur 60 ke atas dan pekerja asing: Jenis
-        Kedua (bencana pekerjaan), tanpa SIP.
+          class="link"
+        >
+          jadual caruman PERKESO
+        </a>{" "}
+        (had siling gaji RM6,000; bonus tahunan bukan gaji bagi PERKESO dan
+        SIP); syer pekerja Skim LINDUNG 24 Jam (0.75%) bermula gaji Jun 2026.
+        Bonus: KWSP atas gaji + bonus; PCB ikut formula saraan tambahan LHDN
+        (dengan anggapan tiada bonus dalam bulan sebelum ini). Umur 60 ke atas
+        dan pekerja asing: Jenis Kedua (bencana pekerjaan), tanpa SIP.
       </p>
     </div>
 

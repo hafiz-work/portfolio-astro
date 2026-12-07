@@ -86,6 +86,9 @@ export default defineConfig({
   // Canonical origin - powers Astro.site for <link rel="canonical"> and OG URLs.
   site: SITE,
   output: 'server',
+  // No markdown content in the repo. Turning Shiki off stops Astro's CSP warning;
+  // it fires on the config alone, ignoring that style-src already allows inline styles.
+  markdown: { syntaxHighlight: false },
   // Image passthrough - MUST be set explicitly. @astrojs/cloudflare v13's
   // default (when `imageService` is unset) is 'cloudflare-binding', which sends
   // every runtime /_image request through the Cloudflare Images binding
