@@ -28,3 +28,8 @@ pnpm-debug.log*
 
 # brand asset generator (scripts/brand/gen.py)
 .venv-brand/
+
+# pipeline caches: downloaded source data, not source itself.
+# scripts/pengangkutan-awam/shapes3d.py keeps the OSM rail ways here so a rebuild does not depend on
+# Overpass being up. It is ~1 MB of OSM data and carries the ODbL attribution in the file itself.
+.cache/
