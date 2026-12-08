@@ -727,6 +727,7 @@ const OUTCOMES = [
     isSafeSourceUrl,
   } from "../../../../lib/crime";
   import { ageOn, dobFromIc } from "../../../../lib/mykad";
+  import { todayMY } from "../../../../lib/date-my";
   import type {
     DrunkDriver,
     DrunkDriverDraft,
@@ -853,7 +854,7 @@ const OUTCOMES = [
 
     // Date of birth from the IC when empty; age from the date of birth (at the incident, else today).
     // The API does the same on save - this is the live preview.
-    const today = () => new Date().toISOString().slice(0, 10);
+    const today = () => todayMY(); // Malaysian day: the UTC date is yesterday before 08:00
     const autoPerson = (
       ic: HTMLInputElement,
       dob: HTMLInputElement,

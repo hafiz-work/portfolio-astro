@@ -66,4 +66,9 @@ expect(renderRichText("## T\n\n- [x] a\n\n<script>x()</script>")).not.toContain(
 expect(renderRichText("<p>a</p>")).toBe("<p>a</p>");
 expect(renderRichText("a\nb", true)).toBe("<p>a<br>b</p>\n");
 
+// AI chat links (chat-markdown.ts): same-site paths only - "//host" and "/\\host" both leave the site.
+const { isSitePath } = await import("../src/lib/chat-markdown.ts");
+for (const href of ["/admin/races", "/"]) expect(isSitePath(href)).toBe(true);
+for (const href of ["//evil.example", "/\\evil.example/login", "https://evil.example", "javascript:alert(1)"]) expect(isSitePath(href)).toBe(false);
+
 console.log("sanitize: ok");
