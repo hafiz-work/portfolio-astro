@@ -36,4 +36,30 @@ let first = true;
 expect(await api.call()).toEqual({ ok: true });
 expect(seen).toEqual(["/v1/me", "/v1/auth/refresh", "/v1/me"]);
 
+// Two services hit 401 at the same moment (AdminSidebar's /me + the page's own call): exactly one
+// /auth/refresh - the token rotates, so a second refresh in parallel would sign the owner out.
+seen.length = 0;
+const fresh = new Set<string>();
+let release!: () => void;
+const refreshDone = new Promise<void>((r) => (release = r));
+(globalThis as any).fetch = async (url: string) => {
+  const path = new URL(url).pathname;
+  seen.push(path);
+  if (path.endsWith("/auth/refresh")) {
+    await refreshDone; // still running when the second 401 arrives
+    return new Response("{}", { status: 200 });
+  }
+  const status = fresh.has(path) ? 200 : 401;
+  fresh.add(path);
+  return new Response(JSON.stringify({ success: status === 200, data: { ok: true } }), { status });
+};
+class Other extends ApiClient {
+  call() { return this.get<{ ok: boolean }>("/dashboard"); }
+}
+const both = Promise.all([api.call(), new Other("https://api.test/v1").call()]);
+await new Promise((r) => setTimeout(r, 0));
+release();
+expect(await both).toEqual([{ ok: true }, { ok: true }]);
+expect(seen.filter((p) => p.endsWith("/auth/refresh"))).toHaveLength(1);
+
 console.log("api-retry: ok");

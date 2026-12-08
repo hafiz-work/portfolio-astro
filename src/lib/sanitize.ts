@@ -209,6 +209,14 @@ export const sanitizeRichHtml = (html: string, opts: { ugc?: boolean } = {}): st
   return document.children.map((node) => renderNode(node, !!opts.ugc)).join("");
 };
 
+/** Stored rich text (Markdown or TextEditor HTML) → safe HTML. `breaks`: single newlines become <br> (the editor's load mode). */
+export const renderRichText = (value: string, breaks = false): string =>
+  sanitizeRichHtml(String(marked.parse(value || "", { breaks })));
+
+/** TextEditor's typography, shared with pages that show its content without the editor. */
+export const RICH_TEXT_CLASS =
+  "prose prose-lg dark:prose-invert max-w-none text-gray-700 dark:text-gray-200 leading-relaxed focus:outline-none min-h-55 sm:min-h-60 md:min-h-70 lg:min-h-80 prose-headings:text-gray-950 dark:prose-headings:text-white prose-strong:text-gray-950 dark:prose-strong:text-white prose-a:text-sky-600 dark:prose-a:text-sky-300 prose-a:font-medium prose-a:no-underline prose-a:hover:text-sky-500 dark:prose-a:hover:text-sky-200 prose-code:text-sky-700 dark:prose-code:text-sky-300 prose-code:bg-gray-100 dark:prose-code:bg-gray-950/70 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:before:content-none prose-code:after:content-none prose-pre:bg-gray-950 prose-pre:text-gray-200 dark:prose-pre:bg-white/4 prose-pre:border prose-pre:border-gray-950/5 dark:prose-pre:border-white/10 prose-pre:overflow-x-auto prose-pre:rounded-xl prose-pre:font-mono prose-blockquote:border-sky-500/40 prose-blockquote:text-gray-600 dark:prose-blockquote:text-gray-300 prose-hr:border-gray-200 dark:prose-hr:border-gray-800";
+
 /** A registered user's markdown post → safe HTML (strict UGC mode). Used by the public page and the editor preview. */
 export const renderUserMarkdown = (markdown: string): string =>
   sanitizeRichHtml(marked.parse(markdown, { async: false, gfm: true }) as string, { ugc: true });

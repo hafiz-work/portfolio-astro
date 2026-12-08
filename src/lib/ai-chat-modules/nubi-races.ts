@@ -2,6 +2,7 @@
 // Every write is the form's own save (nubiRacesService.create / update), so the API's validators apply.
 import { nubiRacesService } from "../nubi-races";
 import { isSafeSourceUrl } from "../crime";
+import { todayMY } from "../date-my";
 import type { ChatModuleClient, PreviewRow, WritePreview } from "../ai-chat";
 import type { NubiRace, NubiRacePayload, RaceCategory } from "../../types/nubi-races";
 
@@ -15,8 +16,6 @@ const LABELS: Record<Field, string> = {
   categories: "Categories", registrationOpens: "Registration opens", registrationCloses: "Registration closes",
   organiser: "Organiser", url: "Race page",
 };
-
-const todayMY = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
 
 const payloadOf = (r: NubiRace): NubiRacePayload => ({
   name: r.name, raceDate: r.raceDate, endDate: r.endDate, startTime: r.startTime, venue: r.venue, state: r.state,

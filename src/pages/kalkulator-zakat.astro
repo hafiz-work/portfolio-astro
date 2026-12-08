@@ -1,0 +1,339 @@
+---
+import Alert from "../components/ui/Alert.astro";
+import Disclaimer from "../components/ui/Disclaimer.astro";
+import BackLink from "../components/ui/BackLink.astro";
+import TechHeading from "../components/layout/TechHeading.astro";
+import PublicLayout from "../layouts/PublicLayout.astro";
+import {
+  URUF_PAKAI_G,
+  URUF_SIMPAN_G,
+  ZAKAT_GOLD_RULES,
+  ZAKAT_NEGERI,
+  ZAKAT_RULES,
+  ZAKAT_SOURCE,
+} from "../data/zakat";
+import { latestNisab } from "../lib/zakat";
+import { isoToDmy } from "../lib/date-my";
+import { rm } from "../lib/money";
+export const prerender = true;
+
+const nisab = latestNisab();
+---
+
+<PublicLayout
+  title="Kalkulator Zakat Simpanan dan Emas (Wilayah Persekutuan) | Hafiz Bahtiar"
+  description="Kira zakat wang simpanan dan zakat emas mengikut nisab dan uruf rasmi PPZ-MAIWP - 2.5% apabila cukup nisab dan haul. Dikira terus di peranti."
+>
+  <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
+    <BackLink />
+    <div class="line-y">
+      <h1 class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl">
+        <TechHeading
+          text="Kalkulator Zakat"
+          fontSize={96}
+          fontWeight={400}
+          box="-my-12 h-48"
+        />
+      </h1>
+    </div>
+    <div class="line-y mt-10">
+      <p class="mx-2 text-lg">
+        Zakat wang simpanan dan zakat emas bagi Wilayah Persekutuan, mengikut
+        nisab, uruf dan kaedah PPZ-MAIWP.
+      </p>
+    </div>
+
+    <div class="line-y mt-10">
+      <dl class="grid grid-cols-2 gap-px bg-gray-950/5 dark:bg-white/10">
+        <div class="bg-white px-4 py-6 sm:px-6 dark:bg-gray-950">
+          <dt class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
+            Nisab {nisab.year}
+          </dt>
+          <dd class="mt-2 text-3xl font-medium tracking-tighter tabular-nums sm:text-4xl">
+            {rm(nisab.nisabSen)}
+          </dd>
+          <dd class="text-xs/5 text-gray-500 dark:text-gray-400">
+            85 g emas × {rm(nisab.goldPerGramSen)} segram
+          </dd>
+        </div>
+        <div class="bg-white px-4 py-6 sm:px-6 dark:bg-gray-950">
+          <dt class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
+            Kadar
+          </dt>
+          <dd class="mt-2 text-3xl font-medium tracking-tighter tabular-nums sm:text-4xl">
+            2.5%
+          </dd>
+          <dd class="text-xs/5 text-gray-500 dark:text-gray-400">
+            Daripada jumlah, apabila cukup nisab dan haul
+          </dd>
+        </div>
+      </dl>
+    </div>
+    <div id="zakat-lama" hidden data-year={nisab.year} class="line-y mt-4">
+      <Alert variant="warning" class="mx-2">
+        Nisab {nisab.year} dipaparkan - nisab tahun ini belum dimasukkan. Semak
+        nilai terkini di PPZ-MAIWP.
+      </Alert>
+    </div>
+
+    <div class="line-y mt-10">
+      <form id="zakat" class="mx-2 grid gap-3 sm:max-w-md">
+        <label class="grid gap-1.5 text-sm/6 font-medium">
+          Jumlah baki akhir semua akaun simpanan (RM)
+          <input
+            id="zakat-baki"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="0.01"
+            placeholder="contoh 45000"
+            class="field h-10"
+          />
+        </label>
+        <p class="text-xs/5 text-gray-500 dark:text-gray-400">
+          Campurkan baki terakhir setiap akaun simpanan pada akhir tempoh
+          setahun simpanan anda. Akaun yang zakatnya sudah dibayar oleh
+          institusi tetap dikira untuk nisab - rujuk PPZ-MAIWP sama ada zakatnya
+          perlu dibayar lagi.
+        </p>
+      </form>
+    </div>
+
+    <div class="line-y mt-10" aria-live="polite">
+      <div class="mx-2">
+        <p class="eyebrow">Zakat simpanan</p>
+        <p
+          id="zakat-hasil"
+          class="mt-2 text-4xl font-medium tracking-tighter tabular-nums sm:text-5xl"
+        >
+          -
+        </p>
+        <p
+          id="zakat-nota"
+          class="mt-1 text-sm/6 text-gray-600 dark:text-gray-400"
+        >
+          Masukkan jumlah baki untuk mengira.
+        </p>
+      </div>
+    </div>
+
+    <div class="line-y mt-16">
+      <p class="eyebrow mx-2">Zakat emas</p>
+    </div>
+    <div class="line-y mt-4">
+      <form id="emas" class="mx-2 grid gap-3 sm:grid-cols-2">
+        <label class="grid gap-1.5 text-sm/6 font-medium">
+          Emas disimpan (gram)
+          <input
+            id="emas-simpan"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="0.01"
+            placeholder="0"
+            class="field h-10"
+          />
+          <span class="text-xs/5 font-normal text-gray-500 dark:text-gray-400">
+            Termasuk barang kemas yang tidak dipakai. Wajib apabila{" "}
+            {URUF_SIMPAN_G} g atau lebih.
+          </span>
+        </label>
+        <label class="grid gap-1.5 text-sm/6 font-medium">
+          Barang kemas dipakai (gram)
+          <input
+            id="emas-pakai"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="0.01"
+            placeholder="0"
+            class="field h-10"
+          />
+          <span class="text-xs/5 font-normal text-gray-500 dark:text-gray-400">
+            Wajib hanya jika melebihi {URUF_PAKAI_G} g (uruf WP) - zakat ke atas
+            seluruh berat itu.
+          </span>
+        </label>
+      </form>
+    </div>
+    <div class="line-y mt-6" aria-live="polite">
+      <div class="mx-2">
+        <p
+          id="emas-hasil"
+          class="text-4xl font-medium tracking-tighter tabular-nums sm:text-5xl"
+        >
+          -
+        </p>
+        <ul
+          id="emas-nota"
+          class="mt-1 text-sm/6 text-gray-600 dark:text-gray-400"
+        >
+          <li>Masukkan berat emas untuk mengira.</li>
+        </ul>
+        <p class="mt-2 text-xs/5 text-gray-500 dark:text-gray-400">
+          Dinilai pada harga emas PPZ-MAIWP {nisab.year},{" "}
+          {rm(nisab.goldPerGramSen)} segram, ikut berat kasar. Emas disimpan dan
+          dipakai dikira berasingan; emas disimpan perlu cukup haul (setahun).
+        </p>
+      </div>
+    </div>
+
+    <div class="line-y mt-10">
+      <p class="mx-2 text-xs/5 text-gray-500 dark:text-gray-400">
+        Nisab daripada{" "}
+        <a
+          href={ZAKAT_SOURCE}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link"
+        >
+          Arkib Nisab Tahunan PPZ-MAIWP
+        </a>
+        , disemak {isoToDmy(nisab.verified)}. Kaedah:{" "}
+        <a
+          href={ZAKAT_RULES}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link"
+        >
+          Zakat Wang Simpanan
+        </a>{" "}
+        dan{" "}
+        <a
+          href={ZAKAT_GOLD_RULES}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link"
+        >
+          Zakat Emas
+        </a>{" "}
+        (PPZ-MAIWP). Negeri lain menetapkan nisab dan kaedah sendiri - rujuk
+        lembaga zakat negeri anda. Dikira terus di peranti; jumlah anda tidak
+        dihantar ke mana-mana.
+      </p>
+    </div>
+
+    <div class="line-y mt-16">
+      <p class="eyebrow mx-2">Negeri lain</p>
+    </div>
+    <div class="line-y mt-4">
+      <div class="mx-2">
+        <p class="text-sm/6 text-gray-600 dark:text-gray-400">
+          Kalkulator ini untuk Wilayah Persekutuan sahaja. Setiap negeri menetapkan
+          nisab dan kaedahnya sendiri - contohnya ada negeri yang mengira zakat
+          simpanan atas baki terendah dalam setahun, bukan baki akhir. Semak dengan
+          pihak berkuasa zakat negeri anda:
+        </p>
+        <ul class="mt-3 grid gap-x-6 gap-y-1.5 text-sm/6 sm:grid-cols-2">
+          {ZAKAT_NEGERI.map((n) => (
+            <li>
+              <span class="font-medium text-gray-950 dark:text-white">{n.negeri}</span>
+              <span class="text-gray-500 dark:text-gray-400"> - </span>
+              {n.href ? (
+                <a href={n.href} target="_blank" rel="noopener noreferrer" class="link">{n.body}</a>
+              ) : (
+                <span class="text-gray-600 dark:text-gray-400">{n.body}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+
+    <div class="line-y mt-6">
+      <Disclaimer
+        class="mx-2"
+        copied
+        sources={[{ name: "PPZ-MAIWP", href: ZAKAT_SOURCE }]}
+      >
+        Ini anggaran berdasarkan nisab yang diterbitkan PPZ-MAIWP. Untuk keadaan
+        khusus (haul, hutang, akaun bersama), rujuk amil atau PPZ-MAIWP -
+        keputusan mereka adalah muktamad.
+      </Disclaimer>
+    </div>
+    <div class="mb-16 sm:mb-46"></div>
+  </div>
+</PublicLayout>
+
+<script>
+  import { zakatEmas, zakatSimpanan } from "../lib/zakat";
+  import { rm } from "../lib/money";
+  import { todayMY } from "../lib/date-my";
+  import {
+    URUF_PAKAI_G as URUF_PAKAI,
+    URUF_SIMPAN_G as URUF_SIMPAN,
+  } from "../data/zakat";
+
+  const init = () => {
+    const form = document.getElementById("zakat");
+    if (!form || form.dataset.bound === "1") return;
+    form.dataset.bound = "1";
+    const baki = document.getElementById("zakat-baki") as HTMLInputElement;
+    const hasil = document.getElementById("zakat-hasil")!;
+    const nota = document.getElementById("zakat-nota")!;
+    const lama = document.getElementById("zakat-lama")!;
+    lama.hidden = Number(todayMY().slice(0, 4)) <= Number(lama.dataset.year);
+
+    const update = () => {
+      const sen = Math.round(Number(baki.value) * 100);
+      if (baki.value === "" || !Number.isSafeInteger(sen) || sen < 0) {
+        hasil.textContent = "-";
+        nota.textContent = "Masukkan jumlah baki untuk mengira.";
+        return;
+      }
+      const r = zakatSimpanan(sen);
+      hasil.textContent = rm(r.zakatSen);
+      nota.textContent = r.wajib
+        ? `Cukup nisab (${rm(r.nisabSen)}) - zakat 2.5% daripada ${rm(sen)}.`
+        : `Belum cukup nisab - kurang ${rm(r.nisabSen - sen)} lagi. Tiada zakat simpanan wajib.`;
+    };
+    baki.addEventListener("input", update);
+    form.addEventListener("submit", (e) => e.preventDefault());
+    update();
+
+    const emas = document.getElementById("emas")!;
+    const simpan = document.getElementById("emas-simpan") as HTMLInputElement;
+    const pakai = document.getElementById("emas-pakai") as HTMLInputElement;
+    const emasHasil = document.getElementById("emas-hasil")!;
+    const emasNota = document.getElementById("emas-nota")!;
+    const grams = (i: HTMLInputElement) =>
+      i.value === "" ? 0 : Number(i.value);
+    const line = (text: string) =>
+      Object.assign(document.createElement("li"), { textContent: text });
+    const updateEmas = () => {
+      const [s, p] = [grams(simpan), grams(pakai)];
+      if (simpan.value === "" && pakai.value === "") {
+        emasHasil.textContent = "-";
+        return emasNota.replaceChildren(
+          line("Masukkan berat emas untuk mengira."),
+        );
+      }
+      if (![s, p].every((g) => Number.isFinite(g) && g >= 0)) {
+        emasHasil.textContent = "-";
+        return emasNota.replaceChildren(
+          line("Berat mesti nombor 0 atau lebih."),
+        );
+      }
+      const r = zakatEmas(s, p);
+      emasHasil.textContent = rm(r.zakatSen);
+      emasNota.replaceChildren(
+        line(
+          r.simpan.wajib
+            ? `Disimpan ${s} g (${rm(r.simpan.valueSen)}): zakat ${rm(r.simpan.zakatSen)}.`
+            : `Disimpan ${s} g: belum cukup ${URUF_SIMPAN} g - tiada zakat.`,
+        ),
+        line(
+          r.pakai.wajib
+            ? `Dipakai ${p} g (${rm(r.pakai.valueSen)}): melebihi ${URUF_PAKAI} g, zakat ${rm(r.pakai.zakatSen)}.`
+            : `Dipakai ${p} g: tidak melebihi ${URUF_PAKAI} g - tiada zakat.`,
+        ),
+      );
+    };
+    simpan.addEventListener("input", updateEmas);
+    pakai.addEventListener("input", updateEmas);
+    emas.addEventListener("submit", (e) => e.preventDefault());
+    updateEmas();
+  };
+  init();
+  document.addEventListener("astro:page-load", init);
+</script>

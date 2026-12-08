@@ -72,7 +72,13 @@ const fromMet = data?.source === MET_SOURCE;
     </div>
 
     <div class="line-y mt-10">
-      <form method="get" class="mx-2 grid max-w-md gap-2">
+      <form
+        method="get"
+        class="mx-2 grid max-w-md gap-2"
+        data-remember="ramalan-cuaca-lokasi"
+        data-param="lokasi"
+        data-value={loc.id}
+      >
         <label
           for="lokasi"
           class="text-sm font-medium text-gray-950 dark:text-white"
@@ -237,3 +243,7 @@ const fromMet = data?.source === MET_SOURCE;
     <div class="mb-16 sm:mb-46"></div>
   </div>
 </PublicLayout>
+
+<script>
+  import "../lib/remember-param";
+</script>

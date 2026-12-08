@@ -325,6 +325,7 @@ const STATES = [
   import { setupFormGuard } from "../../../../lib/form-guard";
   import { formErrors } from "../../../../lib/form-errors";
   import { nubiRacesService } from "../../../../lib/nubi-races";
+  import { todayMY } from "../../../../lib/date-my";
   import type {
     NubiRacePayload,
     RaceCategory,
@@ -358,8 +359,6 @@ const STATES = [
   const CHECKBOX =
     "mt-0.5 h-4 w-4 rounded-lg border-gray-950/10 dark:border-white/10 bg-white dark:bg-white/3 text-sky-600 focus:ring-sky-500/20";
   const SUPPORT_MIN = 0.7; // same cut as the crime draft: weaker matches start unticked
-  const todayMY = () =>
-    new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
   const el = <T extends HTMLElement>(
     tag: string,
     className = "",

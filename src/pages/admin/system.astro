@@ -158,7 +158,7 @@ import AdminPageHeader from "../../components/admin/AdminPageHeader.astro";
     }
   };
 
-  loadLogs();
+  // astro:page-load also fires on the first load - calling loadLogs() here too fetched twice.
   document.addEventListener("astro:page-load", loadLogs);
   // No inline onclick: the CSP blocks inline handlers.
   document.addEventListener("click", (e) => {

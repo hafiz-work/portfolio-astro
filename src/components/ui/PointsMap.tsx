@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent as Reac
 import { X } from "lucide-react";
 import { Map, MapControls, MapMarker, MapPopup, MapRoute, MarkerContent, MarkerLabel, type MapRef } from "./map";
 import { cn } from "@/lib/utils";
-import { MapThemeToggle, useMapTheme } from "./MapThemeToggle";
+import { MAP_PILL, MapThemeToggle, useMapTheme } from "./MapThemeToggle";
 import { geoErrorText, locateOnce } from "@/lib/geo";
 import { POINTS_MAP_FOCUS } from "@/lib/map-view";
 
@@ -368,7 +368,7 @@ export default function PointsMap({
             type="button"
             onClick={locate}
             disabled={locating === "busy"}
-            className="flex items-center gap-1.5 rounded-full border border-gray-950/10 bg-white/90 px-2 py-1 text-xs font-medium text-gray-600 shadow-sm backdrop-blur-sm transition-colors hover:bg-white disabled:opacity-60 sm:px-2.5 dark:border-white/10 dark:bg-gray-900/90 dark:text-gray-300 dark:hover:bg-gray-900"
+            className={`${MAP_PILL} disabled:opacity-60`}
           >
             <span className="size-2 rounded-full bg-sky-500" aria-hidden="true" />
             <span className="leading-none">

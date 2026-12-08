@@ -26,7 +26,7 @@ import { buildNetwork, type BuiltNetwork } from './build';
 import { cab, carRotation, createCars, livery } from './cars';
 import { pathLength, pointAt, type Path } from '../bus-path';
 import { globeMatrix, mercatorMatrix, shelter, toLngLat, type BusStop } from './geo';
-import { createLabels, labelPointsFrom, type Labels } from './labels';
+import { createLabels, labelKey, labelPointsFrom, type Labels } from './labels';
 import { networkBounds, type Network, type Station } from './network';
 import { exaggerateY, setStrokeResolution } from './stroke';
 import { trainsAt, pruneSpeed, type Train } from './trains';
@@ -47,6 +47,9 @@ const STROKE_ZOOM = 16;
 const CORE = { zoom: 15.4, pitch: 60, bearing: -20 };
 /** Below this zoom (or with KL out of sight) the rail layer is not drawn at all: a few pixels on a globe. */
 const MIN_ZOOM = 6;
+/** Below this zoom the globe's edge is in view: no UI padding, so it sits round in the middle. */
+const GLOBE_ZOOM = 5;
+const NO_PAD = { top: 0, right: 0, bottom: 0, left: 0 };
 const ORBIT_DEG_S = 4.8; // ~75 s a turn
 /** A bus moves to its new position over this long (positions arrive every 30 s). */
 const GLIDE_MS = 1500;
@@ -122,13 +125,18 @@ export type Vehicle = {
 };
 
 export type View = '2d' | '3d';
-/** A highlighted stretch of track (the journey planner's legs), [lng, lat] pairs. */
-export type RouteLine = { coordinates: [number, number][]; color: string };
+/** A highlighted stretch of track (the journey planner's legs), [lng, lat] pairs. `walk`: the walk
+ * between two platforms at a change, drawn dotted (colour unused). */
+export type RouteLine = { coordinates: [number, number][]; color: string; walk?: boolean };
+/** A station on a planned journey: its name stays on the map while the rest of the network is dimmed;
+ * start, change and end also get a marker (start dot, change ring, destination pin). */
+export type RouteMark = { lng: number; lat: number; name: string; kind: 'start' | 'change' | 'end' | 'stop' };
 
 export type Engine = {
   setView: (view: View) => void;
-  /** Draw a planned journey over the network and frame it; null clears it. */
-  setRoute: (lines: RouteLine[] | null) => void;
+  /** Draw a planned journey over the network (legs, walks, markers, its station names) and frame it;
+   * null clears it. */
+  setRoute: (lines: RouteLine[] | null, marks?: RouteMark[] | null) => void;
   setTime: (seconds: number, weekday: number) => void;
   /** Whole valley. */
   fit: () => void;
@@ -192,7 +200,13 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
   let theme: Theme = opts.theme ?? 'dark';
   let under = true;
   let flat = opts.view === '2d';
+  // The device's "reduce motion": no auto-orbit, and flights jump (MapLibre's own rule for
+  // non-essential moves). Read live, so a change applies at once. No in-page switch: this is it.
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   let route: RouteLine[] | null = null;
+  /** The journey's station names (labelKey -> rank: 0 start / change / end, 1 the stops between). */
+  let routeLabels: Map<string, number> | null = null;
+  let routeMarkers: MapLibreGL.Marker[] = [];
   const tilt = () => (flat ? { pitch: 0, bearing: 0 } : { pitch: CORE.pitch, bearing: CORE.bearing });
 
   // Own child: MapLibre's CSS makes its container position:relative, which collapsed the
@@ -305,6 +319,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
   const hiddenLines = new Set<string>();
   const colour = new THREE.Color();
   let currentTrains: Train[] = [];
+  let timeAt = 0; // performance.now() of the last setTime that ran
 
   function paintTrains() {
     const n = Math.min(currentTrains.length, MAX_TRAINS);
@@ -398,7 +413,9 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       renderer.resetState();
       renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       renderer.render(scene, camera);
-      if (labelsOn && !railDim) labels.update(camera);
+      // With a journey drawn only its stations are named (the network is dimmed behind it); otherwise
+      // dimming hides the names with the rail.
+      if (labelsOn && (routeLabels || !railDim)) labels.update(camera, routeLabels);
       if (!ready) {
         ready = true;
         opts.onReady?.();
@@ -495,16 +512,22 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
   let lastDraw = 0;
   let lastData = 0;
   const staleIds = new Set<string>();
-  function drawVehicles() {
+  /** `force`: something changed (positions, selection, style) - draw now. The frame loop passes false. */
+  function drawVehicles(force = true) {
     if (!styleReady) return; // style.load draws them
     const now = performance.now();
+    const src = map.getSource('vehicles') as MapLibreGL.GeoJSONSource | undefined;
+    // setData re-indexes every point in MapLibre's worker: ~15 a second is smooth for dots and labels.
+    const send = force || !src || now - lastData >= 66;
+    // Far out only those dots show, so skip the frames they don't use; closer in the 3D buses move every frame.
+    if (!send && map.getZoom() < BUS_ZOOM) return;
     const dt = lastDraw ? Math.min(0.5, (now - lastDraw) / 1000) : 1;
     lastDraw = now;
     const k = Math.min(1, (now - glideStart) / GLIDE_MS);
     const catchUp = 1 - Math.pow(0.5, dt / CATCH_S);
     const wall = Date.now() / 1000;
     drawnAt.clear();
-    const features = vehicles.map((v) => {
+    for (const v of vehicles) {
       let at: [number, number] = [v.lng, v.lat];
       let heading = v.bearing ?? drawnHeading.get(v.id) ?? 0;
       if (v.route && v.along != null && !(v.at != null && wall - v.at > STALE_S)) {
@@ -525,21 +548,22 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       }
       drawnAt.set(v.id, at);
       drawnHeading.set(v.id, heading);
-      const stale = v.at != null && wall - v.at > STALE_S;
-      if (stale) staleIds.add(v.id);
+      if (v.at != null && wall - v.at > STALE_S) staleIds.add(v.id);
       else staleIds.delete(v.id);
-      return { type: 'Feature' as const, properties: { id: v.id, label: v.label, sel: v.id === selVehicle, stale }, geometry: { type: 'Point' as const, coordinates: at } };
-    });
-    const data = { type: 'FeatureCollection' as const, features };
-    paintBuses();
-    const src = map.getSource('vehicles') as MapLibreGL.GeoJSONSource | undefined;
-    if (src) {
-      // setData re-indexes every point in MapLibre's worker: ~15 a second is smooth for dots and
-      // labels; the 3D buses above move every frame.
-      if (now - lastData < 66) return;
-      lastData = now;
-      return src.setData(data);
     }
+    paintBuses();
+    if (!send) return;
+    // Built only when sent: per frame it was a throwaway object for every bus.
+    lastData = now;
+    const data = {
+      type: 'FeatureCollection' as const,
+      features: vehicles.map((v) => ({
+        type: 'Feature' as const,
+        properties: { id: v.id, label: v.label, sel: v.id === selVehicle, stale: staleIds.has(v.id) },
+        geometry: { type: 'Point' as const, coordinates: drawnAt.get(v.id)! },
+      })),
+    };
+    if (src) return src.setData(data);
     map.addSource('vehicles', { type: 'geojson', data });
     map.addLayer(
       {
@@ -717,14 +741,14 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
   // The journey planner's legs: plain MapLibre lines above everything, cased so they read on both themes.
   function drawRoute() {
     if (!styleReady) return; // style.load draws it
-    for (const id of ['rail3d-route', 'rail3d-route-casing']) if (map.getLayer(id)) map.removeLayer(id);
+    for (const id of ['rail3d-route', 'rail3d-route-casing', 'rail3d-route-walk']) if (map.getLayer(id)) map.removeLayer(id);
     if (map.getSource('rail3d-route')) map.removeSource('rail3d-route');
     if (!route?.length) return;
     map.addSource('rail3d-route', {
       type: 'geojson',
       data: {
         type: 'FeatureCollection',
-        features: route.map((l) => ({ type: 'Feature', properties: { color: l.color }, geometry: { type: 'LineString', coordinates: l.coordinates } })),
+        features: route.map((l) => ({ type: 'Feature', properties: { color: l.color, walk: !!l.walk }, geometry: { type: 'LineString', coordinates: l.coordinates } })),
       },
     });
     const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
@@ -732,8 +756,21 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
     // Width grows with zoom (roughly a carriageway close up), so a GTFS shape drawn 10-20 m off the
     // kerb still reads as the road it runs on instead of a thin line beside it.
     const width = (extra: number): MapLibreGL.ExpressionSpecification => ['interpolate', ['exponential', 1.6], ['zoom'], 10, 2.5 + extra, 14, 6 + extra, 17, 14 + extra, 19, 30 + extra];
-    map.addLayer({ id: 'rail3d-route-casing', type: 'line', source: 'rail3d-route', layout, paint: { 'line-color': theme === 'dark' ? '#030712' : '#ffffff', 'line-width': width(3) } }, below);
-    map.addLayer({ id: 'rail3d-route', type: 'line', source: 'rail3d-route', layout, paint: { 'line-color': ['get', 'color'], 'line-width': width(0), 'line-opacity': 0.85 } }, below);
+    const ride: MapLibreGL.FilterSpecification = ['!=', ['get', 'walk'], true];
+    map.addLayer({ id: 'rail3d-route-casing', type: 'line', source: 'rail3d-route', filter: ride, layout, paint: { 'line-color': theme === 'dark' ? '#030712' : '#ffffff', 'line-width': width(3) } }, below);
+    map.addLayer({ id: 'rail3d-route', type: 'line', source: 'rail3d-route', filter: ride, layout, paint: { 'line-color': ['get', 'color'], 'line-width': width(0), 'line-opacity': 0.85 } }, below);
+    // A walk between platforms: dots, like a walking leg in Google Maps.
+    map.addLayer(
+      {
+        id: 'rail3d-route-walk',
+        type: 'line',
+        source: 'rail3d-route',
+        filter: ['==', ['get', 'walk'], true],
+        layout,
+        paint: { 'line-color': theme === 'dark' ? '#e5e7eb' : '#374151', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3, 17, 6], 'line-dasharray': [0, 2] },
+      },
+      below,
+    );
   }
   map.on('load', () => map.triggerRepaint());
 
@@ -781,10 +818,14 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
   // Wanted padding (setPadding). A flight animates padding from where it started, so one set
   // mid-flight is undone when it lands: put it back once the map stops.
   let want: { top: number; right: number; bottom: number; left: number } | null = null;
+  // Zoomed out to the whole globe it goes in the middle of the box, not of the strip the UI leaves:
+  // padding moves MapLibre's vanishing point, and a globe drawn off it came out off-centre and egg-shaped.
+  const padNow = () => (want && map.getZoom() < GLOBE_ZOOM ? NO_PAD : want);
   const padOff = () => {
-    if (!want) return false;
+    const p = padNow();
+    if (!p) return false;
     const now = map.getPadding();
-    return (['top', 'right', 'bottom', 'left'] as const).some((k) => Math.abs((now[k] ?? 0) - want![k]) >= 2);
+    return (['top', 'right', 'bottom', 'left'] as const).some((k) => Math.abs((now[k] ?? 0) - p[k]) >= 2);
   };
   function focusStation(id: string | null) {
     const marker = id ? markerFor(id) : undefined;
@@ -792,7 +833,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       mode = 'none';
       return;
     }
-    map.flyTo({ center: ll(marker.pos.x, marker.pos.z), zoom: Math.max(map.getZoom(), 16.5), pitch: flat ? 0 : 58, duration: 1400, essential: true, ...(want && { padding: want }) });
+    map.flyTo({ center: ll(marker.pos.x, marker.pos.z), zoom: Math.max(map.getZoom(), 16.5), pitch: flat ? 0 : 58, duration: 1400, ...(want && { padding: want }) });
     mode = flat ? 'none' : 'fly';
     flyStart = performance.now();
   }
@@ -802,32 +843,44 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
   // jumpTo per frame: a user gesture simply interrupts the slice, and the next one starts once the
   // map is idle again - so zooming while focused stays smooth.
   let anim = false;
+  // Zoomed out to the globe the camera also levels off (as Google Earth does) - tilted, the globe sat
+  // low in the box; zooming back in puts the 3D tilt back.
+  let leveled = 0; // the pitch to restore, 0 = not leveled
   map.on('moveend', () => {
     anim = false;
-    if (padOff() && !map.isMoving()) {
+    if (map.isMoving()) return;
+    let pitch: number | undefined;
+    if (map.getZoom() < GLOBE_ZOOM && map.getPitch() > 1) [leveled, pitch] = [map.getPitch(), 0];
+    else if (map.getZoom() >= GLOBE_ZOOM && leveled) [leveled, pitch] = [0, flat ? undefined : leveled];
+    const pad = padOff();
+    if (pad || pitch !== undefined) {
       anim = true;
-      map.easeTo({ padding: want!, duration: 300 });
+      map.easeTo({ ...(pad && { padding: padNow()! }), ...(pitch !== undefined && { pitch }), duration: 300 });
     }
   });
   const linear = (k: number) => k;
   function step() {
     raf = requestAnimationFrame(step);
     const now = performance.now();
-    if (onScreen && vehicles.length && (now - glideStart < GLIDE_MS || shownAlong.size)) drawVehicles();
+    if (onScreen && vehicles.length && (now - glideStart < GLIDE_MS || shownAlong.size)) drawVehicles(false);
     else lastDraw = 0;
     if (!onScreen || anim || pressed || now - wheelAt < 400 || map.isMoving()) return;
     if (mode === 'fly') {
       if (now - flyStart < 200) return;
       mode = 'orbit';
     }
-    const spin = mode === 'orbit';
+    // Reduce motion: never orbit. Without this MapLibre made each 30 degree slice instant, and the
+    // map spun 30 degrees a frame.
+    const spin = mode === 'orbit' && !reduce.matches;
     if (followId) {
       const t = followBus ? undefined : currentTrains.find((x) => x.id === followId);
       const at = followBus ? drawnAt.get(followId) : t && ll(t.x, t.z);
       if (!at) followId = null; // reached its terminus, or the bus left the feed
       else {
         anim = true;
-        map.easeTo({ center: at, bearing: spin ? map.getBearing() + ORBIT_DEG_S * 0.5 : undefined, duration: 500, easing: linear });
+        // essential: the user asked to follow; with reduce motion a smooth pan beats an instant
+        // jump every frame (a jump per frame also resets MapLibre's gesture handlers).
+        map.easeTo({ center: at, bearing: spin ? map.getBearing() + ORBIT_DEG_S * 0.5 : undefined, duration: 500, easing: linear, essential: true });
         return;
       }
     }
@@ -894,9 +947,14 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       anim = true; // the next orbit/follow slice waits for this tilt to finish
       map.easeTo({ ...tilt(), duration: 1000 });
     },
-    setRoute(lines) {
+    setRoute(lines, marks = null) {
       route = lines;
       drawRoute();
+      routeLabels = marks?.length ? new Map(marks.map((m) => [labelKey(m.name), m.kind === 'stop' ? 1 : 0])) : null;
+      for (const m of routeMarkers) m.remove();
+      routeMarkers = (marks ?? []).filter((m) => m.kind !== 'stop').map((m) => new MapLibreGL.Marker({ element: routeMarker(m) }).setLngLat([m.lng, m.lat]).addTo(map));
+      if (!routeLabels && railDim) labels.hide();
+      map.triggerRepaint();
       const pts = lines?.flatMap((l) => l.coordinates) ?? [];
       if (!pts.length) return;
       const lng = pts.map((p) => p[0]);
@@ -906,6 +964,12 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       map.fitBounds([Math.min(...lng), Math.min(...lat), Math.max(...lng), Math.max(...lat)], { padding: 60, ...tilt(), duration: 1200 });
     },
     setTime(seconds, weekday) {
+      // Zoomed out a train moves well under a pixel a frame: 15 updates a second look the same, and
+      // the map idles in between instead of redrawing globe, buildings and hills every frame.
+      // shortcut: assumes the live clock (a call every frame); a one-off fixed time could be skipped here.
+      const now = performance.now();
+      if (map.getZoom() < CAR_ZOOM && now - timeAt < 66) return;
+      timeAt = now;
       currentTrains = trainsAt(net.lines, seconds, weekday, speed).filter((t) => !hiddenLines.has(t.line.id));
       pruneSpeed(speed);
       paintTrains();
@@ -921,7 +985,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
     core() {
       mode = 'none';
       followId = null;
-      map.flyTo({ center: ll(1300, -500), ...CORE, ...tilt(), duration: 1400, essential: true });
+      map.flyTo({ center: ll(1300, -500), ...CORE, ...tilt(), duration: 1400 });
     },
     focusStation(id) {
       followId = null;
@@ -951,6 +1015,9 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       mode = 'none';
       stops = null;
       route = null;
+      routeLabels = null;
+      for (const m of routeMarkers) m.remove();
+      routeMarkers = [];
       drawVehicles();
       drawStops();
       drawRoute();
@@ -963,7 +1030,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       // the flight. Otherwise glide, so the view doesn't jump.
       if (!padOff() || map.isMoving()) return;
       anim = true;
-      map.easeTo({ padding: p, duration: 300 });
+      map.easeTo({ padding: padNow()!, duration: 300 });
     },
     setRailDim(on) {
       for (const { m, opacity, transparent } of railMats) {
@@ -974,7 +1041,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
         }
       }
       railDim = on;
-      if (on) labels.hide(); // station names step back with the rail
+      if (on && !routeLabels) labels.hide(); // station names step back with the rail
       map.triggerRepaint();
     },
     setStopNamesVisible(on) {
@@ -1065,7 +1132,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       if (!at) return;
       mode = 'none';
       followId = null;
-      map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 15.5), duration: 1200, essential: true });
+      map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 15.5), duration: 1200 });
     },
     showMe(lng, lat) {
       meMarker.setLngLat([lng, lat]).addTo(map);
@@ -1074,7 +1141,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       person.position.set(x, 0, z);
       mode = 'none';
       followId = null;
-      map.flyTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 15), duration: 1200, essential: true });
+      map.flyTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 15), duration: 1200 });
     },
     dispose() {
       cancelAnimationFrame(raf);
@@ -1096,10 +1163,34 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       for (const t of busTex) t.dispose();
       renderer?.dispose();
       meMarker.remove();
+      for (const m of routeMarkers) m.remove();
       map.remove();
       mapEl.remove();
     },
   };
+}
+
+/**
+ * A journey marker's element: start = a sky dot ringed white, change = a white ring (get off, walk,
+ * get on), end = a sky disc with a pin. Decorative - the station names and the steps list say the same in text -
+ * and click-through, so the map under it still picks stations.
+ */
+function routeMarker(m: RouteMark): HTMLElement {
+  const el = document.createElement('div');
+  el.setAttribute('aria-hidden', 'true');
+  el.style.pointerEvents = 'none';
+  // Centred on the station (the name sits above it - labels.ts lifts journey names clear of it).
+  el.style.cssText +=
+    m.kind === 'end'
+      ? ';display:grid;place-items:center;width:24px;height:24px;border-radius:9999px;background:#0284c7;border:2px solid #fff;box-shadow:0 1px 4px rgb(0 0 0/.5)'
+      : m.kind === 'start'
+        ? ';width:16px;height:16px;border-radius:9999px;background:#0284c7;border:3px solid #fff;box-shadow:0 1px 3px rgb(0 0 0/.5)'
+        : ';width:14px;height:14px;border-radius:9999px;background:#fff;border:3px solid #111827;box-shadow:0 1px 3px rgb(0 0 0/.4)';
+  // lucide map-pin, white, in the destination disc.
+  if (m.kind === 'end')
+    el.innerHTML =
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff" stroke="#0284c7" stroke-width="2"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></svg>';
+  return el;
 }
 
 /** A soft white dot on transparent, for the train points. */

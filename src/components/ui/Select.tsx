@@ -43,7 +43,9 @@ export const Select: React.FC<SelectProps> = ({
     const triggerRef = useRef<HTMLButtonElement>(null);
     // Menu is position: fixed next to the trigger, so a table/card with overflow (DataTable's
     // overflow-x-auto) can't clip it. Opens upward when there's no room below.
-    // ponytail: an ancestor with transform/filter would re-anchor it - none in admin today.
+    // shortcut: an ancestor with transform / filter / backdrop-filter re-anchors (and can clip) it - the
+    // transit map's cards are backdrop-blur, so its journey planner uses a <dialog> (StationPicker) instead.
+    // Portal the menu to <body> if a Select must ever live in such a card.
     const [pos, setPos] = useState<React.CSSProperties>({});
     const listRef = useRef<HTMLUListElement>(null);
     const labelId = useId();

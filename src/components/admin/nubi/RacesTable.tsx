@@ -5,10 +5,10 @@ import { DataTable } from "../../ui/DataTable";
 import { AdminBadge, CellPrimary, CellSecondary, CellText, RowActions, EditAction, DeleteAction } from "../../ui/admin/primitives";
 import { nubiRacesService } from "../../../lib/nubi-races";
 import { showToast, confirmDialog } from "../../../lib/admin-ui";
+import { todayMY } from "../../../lib/date-my";
 import type { NubiRace, RaceDiscovery } from "../../../types/nubi-races";
 
 /** Today in Malaysia (race dates are Malaysia time). */
-const todayMY = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
 /** "2026-10-24" -> "Sat, 24 Oct 2026" (the date is Malaysia time, shown as written). */
 const fmtDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });

@@ -13,6 +13,10 @@ export const locateOnce = (opts?: PositionOptions) =>
     navigator.geolocation.getCurrentPosition((p) => resolve(p.coords), reject, { timeout: 15_000, maximumAge: 60_000, ...opts }),
   );
 
+/** Google Maps directions to a point (`transit` for the bus/rail apps; omitted = Google picks). */
+export const directionsUrl = (lat: number, lng: number, mode?: "transit") =>
+  `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}${mode ? `&travelmode=${mode}` : ""}`;
+
 /** Malay wording for a failed reading (no full stop - callers add their own). */
 export const geoErrorText = (err: unknown) => {
   const code = (err as GeolocationPositionError | null)?.code;
