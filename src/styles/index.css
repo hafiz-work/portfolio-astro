@@ -12,13 +12,11 @@
  * never inlined as an arbitrary `bg-[#...]` value in markup.
  */
 @theme {
-    /* Typography - public site type system.
-     * Sans: Instrument Sans (body), Mono: IBM Plex Mono (labels, stats, code
-     * accents). Loaded in CoreLayout. */
-    --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+    /* Typography: Inter everywhere, IBM Plex Mono for labels, stats and code
+     * accents. Loaded in CoreLayout. */
+    --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
     --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", monospace;
-    /* Public site face (tailwindcss.com uses Inter). Applied by PublicLayout
-       only, so admin keeps Instrument Sans. */
+    /* Same face as --font-sans; the layouts set it on <body> by name. */
     --font-inter: "Inter", ui-sans-serif, system-ui, sans-serif;
 
     /* App canvas */
@@ -1024,4 +1022,47 @@ html[data-astro-transition] [data-showcase-app]+.line-y>h1 {
 /* PublicLayout's "salinan terakhir" note: only on a page public/sw.js served from cache. */
 html:not([data-salinan]) .offline-copy {
     display: none;
+}
+/* Section titles below lg: the text fills in from grey as it scrolls up the screen,
+   with a sky edge. Scroll-driven CSS, so phones load no JS for it; browsers without
+   view() timelines and reduced motion get plain text. */
+@layer components {
+    @supports (animation-timeline: view()) {
+        @media (prefers-reduced-motion: no-preference) {
+            .text-reveal {
+                --reveal-on: var(--color-gray-950);
+                --reveal-off: var(--color-gray-300);
+                background: linear-gradient(90deg, var(--reveal-on) 45%, var(--color-sky-500) 50%, var(--reveal-off) 55%) 100% 0 / 220% 100% no-repeat;
+                background-clip: text;
+                color: transparent;
+                animation: text-reveal linear both;
+                animation-timeline: view();
+                animation-range: cover 10% cover 45%;
+            }
+            .dark .text-reveal {
+                --reveal-on: var(--color-white);
+                --reveal-off: var(--color-gray-700);
+            }
+        }
+    }
+    @keyframes text-reveal {
+        to {
+            background-position: 0 0;
+        }
+    }
+}
+
+/* The browser's own clear "×" in search boxes was blue; draw it in the text's grey. */
+@layer base {
+    input[type="search"]::-webkit-search-cancel-button {
+        -webkit-appearance: none;
+        width: 0.875rem;
+        height: 0.875rem;
+        cursor: pointer;
+        background-color: var(--color-gray-400);
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+    input[type="search"]::-webkit-search-cancel-button:hover {
+        background-color: var(--color-gray-600);
+    }
 }

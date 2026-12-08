@@ -1,6 +1,6 @@
 // Run: bun scripts/check-sanitize.ts - throws if the blog allowlist leaks.
 import { expect } from "bun:test";
-import { renderUserMarkdown, sanitizeRichHtml as s, toPlainText } from "../src/lib/sanitize.ts";
+import { renderRichText, renderUserMarkdown, sanitizeRichHtml as s, toPlainText } from "../src/lib/sanitize.ts";
 
 // Presets survive only with allowed values.
 expect(s('<p data-spacing="loose" data-align="center">a</p>')).toBe('<p data-spacing="loose" data-align="center">a</p>');
@@ -60,5 +60,10 @@ for (const name of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
   expect(s(`<p ${name}="1">x</p>`), name).toBe("<p>x</p>");
   expect(ugc(`<p ${name}="1">x</p>`), `ugc ${name}`).toBe("<p>x</p>");
 }
+
+// Policy pages render stored Markdown or editor HTML through the same allowlist.
+expect(renderRichText("## T\n\n- [x] a\n\n<script>x()</script>")).not.toContain("<script");
+expect(renderRichText("<p>a</p>")).toBe("<p>a</p>");
+expect(renderRichText("a\nb", true)).toBe("<p>a<br>b</p>\n");
 
 console.log("sanitize: ok");

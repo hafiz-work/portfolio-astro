@@ -89,6 +89,7 @@ Same line, focused chrome - no second theme:
 
 - Public: `font-inter` (Inter), set on `<body>` by `PublicLayout`. Headings `font-medium tracking-tighter`; hero `.display` up to `text-8xl`.
 - Admin: `PrivateLayout` applies the same `font-inter`; page titles use the public heading treatment.
+- `--font-sans` is Inter too (the only sans loaded), so a stray `font-sans` matches the body.
 - `--font-mono` IBM Plex Mono - eyebrows, annotations, tags, code.
 
 ## Brand
