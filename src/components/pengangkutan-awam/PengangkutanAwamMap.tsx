@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Accessibility, AlertTriangle, ChevronDown, X } from "lucide-react";
+import { Fragment, lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Accessibility, AlertTriangle, ArrowUpDown, Check, ChevronDown, Footprints, MapPin, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/Select";
 import type { BusPosition } from "@/lib/pengangkutan-awam";
@@ -13,7 +13,7 @@ import { snap, type Path, type Snap } from "./bus-path";
 const Rail3D = lazy(() => import("./Rail3D"));
 import { headTo } from "./rail3d/network";
 import { nowLocal } from "./rail3d/trains";
-import type { RouteLine, Vehicle, View } from "./rail3d/engine";
+import type { RouteLine, RouteMark, Vehicle, View } from "./rail3d/engine";
 import type { BusStop } from "./rail3d/geo";
 import { CARD, SHEET_CARD } from "./map-sheet";
 
@@ -220,7 +220,9 @@ function MapFrame({
             "flex min-h-0 flex-col overflow-y-auto overscroll-contain max-md:transition-[max-height] max-md:duration-200 max-md:ease-out",
             "max-md:divide-y max-md:divide-gray-950/10 max-md:dark:divide-white/10 max-md:*:shrink-0",
             ["max-md:max-h-28 max-md:overflow-hidden", "max-md:max-h-[38dvh]", "max-md:max-h-[70dvh]"][size],
-            "md:gap-2 md:*:pointer-events-auto",
+            // md up the column scrolls, and a scroll box clips: without room around the cards their
+            // shadows were cut off straight, which made the rounded corners look square.
+            "md:-m-4 md:gap-2 md:p-4 md:*:pointer-events-auto",
           )}
         >
           {legend && <div className={cn(SHEET_CARD, "order-0 px-4 pb-2 text-xs/5 md:hidden")}>{legend}</div>}
@@ -640,6 +642,8 @@ function RailView({ fs, feedSelect }: { fs: Fullscreen; feedSelect: React.ReactN
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [planOpen, setPlanOpen] = useState(false);
+  // Which planner field the station picker is filling; null = closed.
+  const [picking, setPicking] = useState<"from" | "to" | null>(null);
   // Stesen terdekat: one location reading, the nearest stations to it (computed here, sent nowhere).
   const [near, setNear] = useState<{ busy?: boolean; text?: string; me?: { lat: number; lng: number }; list?: ReturnType<typeof nearestStations> } | null>(null);
   const findNear = () => {
@@ -680,18 +684,48 @@ function RailView({ fs, feedSelect }: { fs: Fullscreen; feedSelect: React.ReactN
 
   // A planned journey is drawn over the network, thick, and framed. Memoised: a new array would
   // refit the map on every render.
-  const route = useMemo(
-    () =>
-      journey?.legs.map((leg) => {
-        const l = rail?.lines.find((x) => x.id === leg.line);
-        return {
-          coordinates: l?.shapes[0] ? sliceShape(l.shapes[0], leg.from, leg.to) : leg.path.map((s) => [s.lng, s.lat] as [number, number]),
-          color: l?.color ?? "#0284c7",
-        };
-      }) ?? null,
-    [journey, rail],
+  const route = useMemo((): RouteLine[] | null => {
+    if (!journey) return null;
+    const rides = journey.legs.map((leg) => {
+      const l = rail?.lines.find((x) => x.id === leg.line);
+      return {
+        coordinates: l?.shapes[0] ? sliceShape(l.shapes[0], leg.from, leg.to) : leg.path.map((s) => [s.lng, s.lat] as [number, number]),
+        color: l?.color ?? "#0284c7",
+      };
+    });
+    // Each change: the walk from one line's platform to the next one's (often another building).
+    const walks = journey.legs.slice(1).map((leg, i) => {
+      const off = journey.legs[i].to;
+      return { coordinates: [[off.lng, off.lat], [leg.from.lng, leg.from.lat]] as [number, number][], color: "", walk: true };
+    });
+    return [...rides, ...walks];
+  }, [journey, rail]);
+  // Every station of the journey, for its names on the map; start / change / end also get a marker.
+  const routeMarks = useMemo(
+    (): RouteMark[] | null =>
+      journey?.legs.flatMap((leg, i) =>
+        leg.path.map((st, k) => ({
+          lng: st.lng,
+          lat: st.lat,
+          name: st.name,
+          kind:
+            k === 0 ? (i === 0 ? "start" : "change") : k === leg.path.length - 1 ? (i === journey.legs.length - 1 ? "end" : "change") : "stop",
+        })),
+      ) ?? null,
+    [journey],
   );
-  const stationOptions = (none: string) => [{ value: "", label: none }, ...names.map((n) => ({ value: n, label: n }))];
+  // Every stop at a station name (an interchange is one name, several line codes).
+  const byName = useMemo(() => {
+    const m = new Map<string, RailStation[]>();
+    for (const st of rail?.stations ?? []) m.set(st.name, [...(m.get(st.name) ?? []), st]);
+    return m;
+  }, [rail]);
+  // A pick fills its field, then asks for the other one if that is still empty.
+  const pickStation = (name: string) => {
+    if (picking === "from") setFrom(name);
+    else setTo(name);
+    setPicking(picking === "from" ? (to ? null : "to") : from ? null : "from");
+  };
 
   const fromHere = (name: string) => {
     setFrom(name);
@@ -803,15 +837,7 @@ function RailView({ fs, feedSelect }: { fs: Fullscreen; feedSelect: React.ReactN
                         >
                           <span className="min-w-0">
                             <span className="block truncate text-sm font-medium">{station.name}</span>
-                            <span className="flex flex-wrap gap-1 pt-0.5">
-                              {rail.stations
-                                .filter((x) => x.name === station.name)
-                                .map((x) => (
-                                  <span key={x.id} className="rounded px-1 text-[10px] font-semibold" style={lineBadge(rail.lines.find((l) => l.id === x.line)?.color)}>
-                                    {x.id}
-                                  </span>
-                                ))}
-                            </span>
+                            <StationChips rail={rail} stops={byName.get(station.name) ?? []} className="pt-0.5" />
                           </span>
                           <span className="shrink-0 text-right text-xs tabular-nums text-gray-600 dark:text-gray-300">
                             {kmText(km)}
@@ -837,10 +863,34 @@ function RailView({ fs, feedSelect }: { fs: Fullscreen; feedSelect: React.ReactN
                 <ChevronDown className={cn("size-4 transition-transform", planOpen && "rotate-180")} aria-hidden="true" />
               </button>
               {planOpen && (
-                <div className="mt-3 space-y-2">
-                  <Select label="Dari" value={from} onChange={(v) => setFrom(String(v))} options={stationOptions("Pilih stesen")} searchable className="w-full" />
-                  <Select label="Ke" value={to} onChange={(v) => setTo(String(v))} options={stationOptions("Pilih stesen")} searchable className="w-full" />
-                  <div className="flex flex-wrap gap-2 pt-1">
+                <div className="mt-3">
+                  {/* Two fields (each opens the station picker) and a swap button beside them. */}
+                  <div className="flex items-center gap-2">
+                    <div className="grid min-w-0 flex-1 gap-1.5">
+                      {(["from", "to"] as const).map((field) => {
+                        const name = field === "from" ? from : to;
+                        return (
+                          <button
+                            key={field}
+                            type="button"
+                            aria-haspopup="dialog"
+                            onClick={() => setPicking(field)}
+                            className="flex min-h-11 w-full items-center gap-2.5 rounded-lg bg-gray-950/4 px-3 py-1.5 text-left hover:bg-gray-950/7 dark:bg-white/6 dark:hover:bg-white/10"
+                          >
+                            {field === "from" ? (
+                              <span className="size-3 shrink-0 rounded-full border-2 border-white bg-sky-600 shadow-sm dark:border-gray-900" aria-hidden="true" />
+                            ) : (
+                              <MapPin className="-mx-0.5 size-4 shrink-0 fill-sky-600 text-white dark:text-gray-900" strokeWidth={2} aria-hidden="true" />
+                            )}
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[11px]/4 text-gray-500 dark:text-gray-400">{field === "from" ? "Dari" : "Ke"}</span>
+                              <span className={cn("block truncate text-sm/5", name ? "font-medium" : "text-gray-500 dark:text-gray-400")}>{name || "Pilih stesen"}</span>
+                            </span>
+                            {name && <StationChips rail={rail} stops={byName.get(name) ?? []} className="max-w-[40%] shrink-0 justify-end" />}
+                          </button>
+                        );
+                      })}
+                    </div>
                     <button
                       type="button"
                       onClick={() => {
@@ -848,25 +898,38 @@ function RailView({ fs, feedSelect }: { fs: Fullscreen; feedSelect: React.ReactN
                         setTo(from);
                       }}
                       disabled={!from && !to}
-                      className={PILL}
+                      aria-label="Tukar arah"
+                      title="Tukar arah"
+                      className="grid size-10 shrink-0 place-items-center rounded-full text-gray-600 hover:bg-gray-100 disabled:opacity-40 dark:text-gray-300 dark:hover:bg-gray-800"
                     >
-                      Tukar arah
+                      <ArrowUpDown className="size-4" />
                     </button>
-                    {(from || to) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setFrom("");
-                          setTo("");
-                        }}
-                        className={PILL}
-                      >
-                        Kosongkan
-                      </button>
-                    )}
                   </div>
+                  {(from || to) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFrom("");
+                        setTo("");
+                      }}
+                      className="mt-2 text-xs font-medium text-sky-700 hover:underline dark:text-sky-400"
+                    >
+                      Kosongkan
+                    </button>
+                  )}
                   {from && to && <JourneySteps journey={journey} rail={rail} same={from === to} />}
                 </div>
+              )}
+              {picking && (
+                <StationPicker
+                  title={picking === "from" ? "Stesen mula" : "Destinasi"}
+                  rail={rail}
+                  names={names}
+                  byName={byName}
+                  value={picking === "from" ? from : to}
+                  onPick={pickStation}
+                  onClose={() => setPicking(null)}
+                />
               )}
             </section>
             {trainInfo && !selected && (
@@ -892,6 +955,7 @@ function RailView({ fs, feedSelect }: { fs: Fullscreen; feedSelect: React.ReactN
             className="h-full w-full"
             view={view}
             route={route}
+            routeMarks={routeMarks}
             line={line}
             focus={selected}
             fullscreen={fs.full}
@@ -914,6 +978,212 @@ function RailView({ fs, feedSelect }: { fs: Fullscreen; feedSelect: React.ReactN
         <div className="flex h-full items-center justify-center text-sm/6 text-gray-600 dark:text-gray-400">Peta rel tidak dapat dimuatkan.</div>
       )}
     </MapFrame>
+  );
+}
+
+/** The line codes at one station name (an interchange has several), each in its line colour. */
+function StationChips({ rail, stops, className }: { rail: Rail; stops: RailStation[]; className?: string }) {
+  return (
+    <span className={cn("flex flex-wrap gap-1", className)}>
+      {stops.map((x) => (
+        <span key={x.id} className="rounded px-1 text-[10px] font-semibold" style={lineBadge(rail.lines.find((l) => l.id === x.line)?.color)}>
+          {x.id}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * The journey planner's station picker. A modal <dialog>: it lives in the browser's top layer, so no
+ * card, sheet or full-screen map can clip it or move it. (A Select menu inside the planner card was
+ * re-anchored by the card's backdrop-blur and cut off by the card column.) Full screen on phones
+ * with the search at the top, above the keyboard; a centred panel from md. Matches a name or a code
+ * ("KJ15"); names starting with the text come first. Up/Down + Enter pick, Esc closes.
+ */
+function StationPicker({
+  title,
+  rail,
+  names,
+  byName,
+  value,
+  onPick,
+  onClose,
+}: {
+  title: string;
+  rail: Rail;
+  names: string[];
+  byName: Map<string, RailStation[]>;
+  value: string;
+  onPick: (name: string) => void;
+  onClose: () => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const [q, setQ] = useState("");
+  const [active, setActive] = useState(0);
+  const shown = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    if (!t) return names;
+    // Best first: the exact code ("kj1" = Gombak), a name starting with it, a code starting with it,
+    // then the text anywhere in the name; A-Z within each (sort is stable).
+    const rank = (n: string) => {
+      const codes = (byName.get(n) ?? []).map((x) => x.id.toLowerCase());
+      const name = n.toLowerCase();
+      return codes.includes(t) ? 0 : name.startsWith(t) ? 1 : codes.some((c) => c.startsWith(t)) ? 2 : name.includes(t) ? 3 : 4;
+    };
+    return names
+      .map((n) => [n, rank(n)] as const)
+      .filter(([, r]) => r < 4)
+      .sort((a, b) => a[1] - b[1])
+      .map(([n]) => n);
+  }, [q, names, byName]);
+
+  // Layout effects: they run inside the tap that opened the picker, so iOS opens the keyboard.
+  useLayoutEffect(() => {
+    if (!dialog.current?.open) dialog.current?.showModal();
+    const d = dialog.current;
+    return () => d?.close(); // still attached here: focus goes back to the field
+  }, []);
+  // A new field (Dari filled, now Ke): fresh search, the current pick (or the top) active.
+  useLayoutEffect(() => {
+    setQ("");
+    setActive(Math.max(0, names.indexOf(value)));
+    input.current?.focus();
+  }, [title]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    list.current?.querySelector('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [active, shown]);
+
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const n = shown.length;
+      if (n) setActive((i) => (i + (e.key === "ArrowDown" ? 1 : -1) + n) % n);
+    } else if (e.key === "Enter" && shown[active]) {
+      e.preventDefault();
+      onPick(shown[active]);
+    }
+  };
+  const listId = `${title}-senarai`.replace(/\s/g, "-");
+
+  return (
+    <dialog
+      ref={dialog}
+      aria-label={`Pilih ${title.toLowerCase()}`}
+      // Esc / back closes through React (unmount -> the cleanup's close()): the native close event comes
+      // a task later, and a tap on a field in that gap left the picker mounted but shut.
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClose={onClose}
+      // Esc closes the picker only - not the map's full screen (useFullscreen listens on window).
+      onKeyDown={(e) => e.key === "Escape" && e.stopPropagation()}
+      onClick={(e) => e.target === dialog.current && onClose()}
+      className={cn(
+        "flex-col overflow-hidden bg-white p-0 text-sm text-gray-950 open:flex dark:bg-gray-950 dark:text-white",
+        "backdrop:bg-gray-950/25 backdrop:backdrop-blur-[2px] dark:backdrop:bg-black/50",
+        // Phones: the whole screen, clear of the notch and the home bar.
+        "m-0 h-dvh max-h-none w-full max-w-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]",
+        // md up: a panel near the top, like the site's quick search.
+        "md:mx-auto md:mt-[12vh] md:h-auto md:max-h-[min(36rem,76dvh)] md:w-md md:rounded-2xl md:p-0 md:shadow-2xl md:ring-1 md:ring-gray-950/10 dark:md:bg-gray-900 dark:md:ring-white/10",
+      )}
+    >
+      <div className="flex items-center justify-between gap-3 px-4 pt-3 md:pt-4">
+        <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Tutup"
+          className="-mr-2 grid size-10 place-items-center rounded-full text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+        >
+          <X className="size-5" />
+        </button>
+      </div>
+      <label className="mx-3 mt-1 mb-2 flex items-center gap-2 rounded-lg bg-gray-950/4 px-3 dark:bg-white/6">
+        <Search className="size-4 shrink-0 text-gray-400" aria-hidden="true" />
+        <input
+          ref={input}
+          type="search"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setActive(0);
+          }}
+          onKeyDown={onKey}
+          placeholder="Nama stesen atau kod (KJ15)"
+          enterKeyHint="search"
+          autoComplete="off"
+          spellCheck={false}
+          role="combobox"
+          aria-expanded="true"
+          aria-controls={listId}
+          aria-activedescendant={shown[active] ? `${listId}-${active}` : undefined}
+          aria-label={`Cari ${title.toLowerCase()}`}
+          className="h-11 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-gray-400 md:text-sm"
+        />
+      </label>
+      <ul ref={list} id={listId} role="listbox" aria-label={title} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
+        {!shown.length && <li className="px-3 py-6 text-center text-gray-500 dark:text-gray-400">Tiada stesen sepadan dengan "{q.trim()}".</li>}
+        {shown.map((name, i) => (
+          <li key={name} id={`${listId}-${i}`} role="option" aria-selected={name === value}>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-active={i === active || undefined}
+              onClick={() => onPick(name)}
+              onMouseMove={() => setActive(i)}
+              className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left data-active:bg-gray-950/5 dark:data-active:bg-white/8"
+            >
+              <span className={cn("min-w-0 flex-1 truncate", name === value && "font-semibold text-sky-700 dark:text-sky-400")}>{name}</span>
+              <StationChips rail={rail} stops={byName.get(name) ?? []} className="max-w-[45%] shrink-0 justify-end" />
+              {name === value && <Check className="size-4 shrink-0 text-sky-600 dark:text-sky-400" aria-hidden="true" />}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </dialog>
+  );
+}
+
+/** A station on the journey timeline: start dot, change ring (in the line's colour) or destination pin. */
+function StepStop({ kind, colour, station, rail, note }: { kind: "start" | "change" | "end"; colour?: string; station: RailStation; rail: Rail; note: string }) {
+  return (
+    <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2">
+      <span className="relative z-10 flex justify-center pt-0.5" aria-hidden="true">
+        {kind === "end" ? (
+          <MapPin className="size-5 fill-sky-600 text-white dark:text-gray-900" strokeWidth={2} />
+        ) : (
+          <span
+            className={cn("mt-0.5 rounded-full border-[3px]", kind === "start" ? "size-4 border-white bg-sky-600 shadow-sm dark:border-gray-900" : "size-3.5 bg-white dark:bg-gray-900")}
+            style={kind === "change" ? { borderColor: colour } : undefined}
+          />
+        )}
+      </span>
+      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 py-0.5">
+        <span className="sr-only">{note}: </span>
+        <strong className="font-semibold">{station.name}</strong>
+        <StationChips rail={rail} stops={[station]} />
+      </span>
+    </li>
+  );
+}
+
+/** What happens between two stations: the ride (a bar in the line's colour) or a walk (dots). */
+function StepLink({ colour, walk, children }: { colour?: string; walk?: boolean; children: React.ReactNode }) {
+  return (
+    <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2">
+      <span className="relative flex justify-center" aria-hidden="true">
+        {walk ? (
+          <span className="absolute -inset-y-1 border-l-[3px] border-dotted border-gray-400 dark:border-gray-500" />
+        ) : (
+          <span className="absolute -inset-y-1 w-1.5 rounded-full" style={{ backgroundColor: colour }} />
+        )}
+      </span>
+      <div className="min-w-0 py-2.5 text-gray-700 dark:text-gray-300">{children}</div>
+    </li>
   );
 }
 
@@ -948,23 +1218,42 @@ function JourneySteps({ journey, rail, same }: { journey: Journey | null; rail: 
         {time && <span className="text-base font-semibold">≈ {time.total} minit · </span>}
         {journey.stops} hentian · {journey.transfers ? `${journey.transfers} kali tukar laluan` : "tanpa tukar laluan"}
       </p>
-      <ol className="mt-2 space-y-2 border-l-2 border-gray-950/10 pl-4 text-sm/6 text-gray-700 dark:border-white/10 dark:text-gray-300">
-        {journey.legs.map((leg, i) => (
-          <li key={i}>
-            Naik <Badge id={leg.line} /> di <strong>{leg.from.name}</strong> arah {leg.towards.name}, {leg.stops} hentian
-            {time && <span className="text-gray-500 dark:text-gray-400"> (≈ {time.legs[i].ride} minit)</span>}
-            {i < journey.legs.length - 1 ? (
-              <>
-                , tukar di <strong>{leg.to.name}</strong> ke <Badge id={journey.legs[i + 1].line} />
-                {time && <span className="text-gray-500 dark:text-gray-400"> (≈ {time.legs[i + 1].wait} minit berjalan dan menunggu)</span>}.
-              </>
-            ) : (
-              <>
-                , turun di <strong>{leg.to.name}</strong>.
-              </>
-            )}
-          </li>
-        ))}
+      {/* A timeline like Google Maps transit directions: a stop, the ride in the line's colour, the
+        stop you get off at, a dotted walk to the next platform, ... and a pin at the destination. */}
+      <ol className="mt-3 text-sm/5" aria-label="Langkah perjalanan">
+        {journey.legs.map((leg, i) => {
+          const colour = lineOf(leg.line)?.color ?? "#0284c7";
+          const next = journey.legs[i + 1];
+          const walkM = next ? Math.round(distanceKm(leg.to.lat, leg.to.lng, next.from.lat, next.from.lng) * 1000) : 0;
+          return (
+            <Fragment key={i}>
+              <StepStop kind={i === 0 ? "start" : "change"} colour={colour} station={leg.from} rail={rail} note={i === 0 ? "Mula" : "Naik"} />
+              <StepLink colour={colour}>
+                Naik <Badge id={leg.line} /> arah {leg.towards.name}
+                <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
+                  {leg.stops} hentian{time && ` · ≈ ${time.legs[i].ride} minit`}
+                </span>
+              </StepLink>
+              {next ? (
+                <>
+                  <StepStop kind="change" colour={colour} station={leg.to} rail={rail} note="Turun" />
+                  <StepLink walk>
+                    <span className="flex items-center gap-1.5 font-medium">
+                      <Footprints className="size-4 shrink-0" aria-hidden="true" />
+                      Jalan kaki ke platform <Badge id={next.line} />
+                    </span>
+                    <span className="mt-0.5 block text-xs text-gray-500 dark:text-gray-400">
+                      {walkM >= 30 ? `~${walkM} m garis lurus` : "Dalam stesen yang sama"}
+                      {time && ` · ≈ ${time.legs[i + 1].wait} minit berjalan dan menunggu`}
+                    </span>
+                  </StepLink>
+                </>
+              ) : (
+                <StepStop kind="end" station={leg.to} rail={rail} note="Destinasi" />
+              )}
+            </Fragment>
+          );
+        })}
       </ol>
       {last != null && (
         <p className={cn("mt-2 flex items-start gap-1.5 text-xs/5", last - at <= 15 ? "font-semibold text-gray-950 dark:text-white" : "text-gray-600 dark:text-gray-300")}>

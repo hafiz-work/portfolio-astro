@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 import { MAP_PILL, MapThemeToggle, useMapTheme } from "@/components/ui/MapThemeToggle";
 import { geoErrorText, locateOnce } from "@/lib/geo";
 import { headTo, loadNetwork, type Network, type Station } from "./rail3d/network";
-import type { Engine, RouteLine, Vehicle, View } from "./rail3d/engine";
+import type { Engine, RouteLine, RouteMark, Vehicle, View } from "./rail3d/engine";
 import type { BusStop } from "./rail3d/geo";
 import { nowLocal, type Train } from "./rail3d/trains";
 import { CARD as PAGE_CARD, SHEET_CARD } from "./map-sheet";
@@ -77,6 +77,8 @@ type Props = {
   view?: View;
   /** Journey planner legs to draw and frame; null for none. */
   route?: RouteLine[] | null;
+  /** The journey's stations: their names stay on the map, start / change / end get a marker. */
+  routeMarks?: RouteMark[] | null;
   /** Shows the full-screen button when given; the parent owns the box that goes full screen. */
   fullscreen?: boolean;
   onFullscreen?: (on: boolean) => void;
@@ -111,6 +113,7 @@ export default function Rail3D({
   focus = null,
   view = "3d",
   route = null,
+  routeMarks = null,
   fullscreen,
   onFullscreen,
   cameraHost,
@@ -325,7 +328,7 @@ export default function Rail3D({
   useEffect(() => engineRef.current?.setView(view), [state, view]);
   useEffect(() => engineRef.current?.setLabelsVisible(labelsOn), [state, labelsOn]);
   useEffect(() => engineRef.current?.setUnderground(under), [state, under]);
-  useEffect(() => engineRef.current?.setRoute(route), [state, route]);
+  useEffect(() => engineRef.current?.setRoute(route, routeMarks), [state, route, routeMarks]);
   useEffect(() => engineRef.current?.setStops(stops), [state, stops]);
   useEffect(() => engineRef.current?.setRailDim(dim), [state, dim]);
   useEffect(() => engineRef.current?.setStopNamesVisible(stopNames), [state, stopNames]);
