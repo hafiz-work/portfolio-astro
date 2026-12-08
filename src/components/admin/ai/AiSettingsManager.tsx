@@ -54,6 +54,11 @@ const USE_CASE_META: Record<string, { app: string; label: string; description: s
     label: "Nubi race draft",
     description: "Reads a race organiser's page and drafts the Nubi race (quotes verified by the API, Clef checks for duplicates).",
   },
+  public_chat: {
+    app: "Portfolio",
+    label: "Tanya AI",
+    description: "Public portfolio chat bubble on hafizbahtiar.com; anonymous visitors, layered limits.",
+  },
   admin_chat: {
     app: "Portfolio",
     label: "Admin AI chat",
