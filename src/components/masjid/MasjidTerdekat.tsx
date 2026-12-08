@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import PointsMap, { type MapPoint } from "@/components/ui/PointsMap";
 import { isoToDmy } from "@/lib/date-my";
-import { distanceKm, geoErrorText, locateOnce } from "@/lib/geo";
+import { directionsUrl, distanceKm, geoErrorText, locateOnce } from "@/lib/geo";
 import { POINTS_MAP_FOCUS } from "@/lib/map-view";
 
 /**
@@ -20,7 +20,6 @@ const LIST = 10;
 const MAX_KM = 15;
 
 const fmtKm = (km: number) => (km < 1 ? `${Math.round(km * 100) * 10} m` : `${km.toFixed(1)} km`);
-const directions = (p: Near) => `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`;
 const osmHref = (id: string) =>
   `https://www.openstreetmap.org/${{ n: "node", w: "way", r: "relation" }[id[0]]}/${id.slice(1)}`;
 
@@ -103,7 +102,7 @@ export default function MasjidTerdekat() {
                       <h2 className="pr-8 text-xl font-semibold tracking-tight">{n.title}</h2>
                       <p className="text-sm text-gray-500 dark:text-gray-400">{n.subtitle} dari anda</p>
                       <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                        <a href={directions(n)} target="_blank" rel="noopener noreferrer" className="link">
+                        <a href={directionsUrl(n.lat, n.lng)} target="_blank" rel="noopener noreferrer" className="link">
                           Arah ke sini
                         </a>
                         <a href={osmHref(n.osmId)} target="_blank" rel="noopener noreferrer" className="link">

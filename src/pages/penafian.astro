@@ -7,7 +7,7 @@ import { CONTACT_EMAIL } from "../lib/constants";
 
 // Full disclaimer for the Showcase apps. Each app page shows the short version
 // (src/components/ui/Disclaimer.astro) and links here - keep the two in step.
-const UPDATED = "7 Disember 2026";
+const UPDATED = "8 Disember 2026";
 
 const SOURCES: {
   app: string;
@@ -95,6 +95,26 @@ const SOURCES: {
         name: "KKM / Pusat Darah Negara (data.gov.my, set data blood_donations)",
         href: "https://data.gov.my/data-catalogue/blood_donations",
         note: "derma darah harian mengikut jenis darah",
+      },
+    ],
+  },
+  {
+    app: "Harga Emas",
+    items: [
+      {
+        name: "Bank Negara Malaysia (API terbuka, harga Kijang Emas)",
+        href: "https://www.bnm.gov.my/kijang-emas-prices",
+        note: "harga rujukan harian; harga di kaunter pengedar adalah muktamad",
+      },
+    ],
+  },
+  {
+    app: "Kalkulator Zakat",
+    items: [
+      {
+        name: "PPZ-MAIWP - Arkib Nisab Tahunan, Zakat Wang Simpanan dan Zakat Emas",
+        href: "https://www.zakat.com.my/info-zakat/arkib-nisab-tahunan/",
+        note: "nisab, uruf emas (85 g disimpan, 800 g dipakai) dan harga emas segram Wilayah Persekutuan sahaja, disalin dengan tangan; negeri lain berbeza - keputusan amil adalah muktamad",
       },
     ],
   },
@@ -330,11 +350,13 @@ const SOURCES: {
             Semua maklumat dipaparkan "seadanya" dan "sebagaimana tersedia",
             tanpa sebarang jaminan, nyata atau tersirat, termasuk tentang
             ketepatan, kelengkapan, kebolehpercayaan atau ketepatan masa. Data
-            diambil secara automatik dan disimpan sementara (cache); ia mungkin
-            lewat, tidak lengkap, tersalah tafsir semasa diproses, atau berbeza
-            daripada sumber asal. Bila sumber tidak dapat dicapai, salinan
-            simpanan terakhir mungkin dipaparkan dan ditanda "data simpanan".
-            Sumber rasmi sentiasa mengatasi apa yang dipaparkan di sini.
+            diambil secara automatik dan disimpan sementara (cache), atau - bagi
+            tarif, cuti, nombor telefon dan nisab - disalin dengan tangan
+            daripada dokumen rasmi dan disemak berkala; ia mungkin lewat, tidak
+            lengkap, tersalah tafsir semasa diproses, atau berbeza daripada
+            sumber asal. Bila sumber tidak dapat dicapai, salinan simpanan
+            terakhir mungkin dipaparkan dan ditanda "data simpanan". Sumber
+            rasmi sentiasa mengatasi apa yang dipaparkan di sini.
           </p>
         </section>
 

@@ -18,9 +18,16 @@ const SOURCE_URL: Record<string, string> = {
 };
 /** BNM rate, RM per `unit`, 4 dp. */
 const rate = (n: number | null) => (n == null ? "-" : n.toFixed(4));
-/** RM for one unit of the currency (BNM quotes some per 100). */
-const perOne = (r: (typeof rates)[number]) =>
-  (r.middle ?? ((r.buy ?? 0) + (r.sell ?? 0)) / 2) / r.unit;
+/** RM for one unit of the currency (BNM quotes some per 100). With one side missing, the other side -
+ * never (side + 0) / 2, which was half the rate. Nothing at all -> null. */
+const perOne = (r: (typeof rates)[number]) => {
+  const rm =
+    r.middle ??
+    (r.buy != null && r.sell != null
+      ? (r.buy + r.sell) / 2
+      : (r.buy ?? r.sell));
+  return rm == null ? null : rm / r.unit;
+};
 
 const updated = data?.updated
   ? formatIsoMs(data.updated.slice(0, 10), {
@@ -126,7 +133,7 @@ const session = data?.session
                   value: r.code,
                   hint: r.code,
                   label: CURRENCY_NAMES[r.code] ?? r.code,
-                  data: { rm: perOne(r) },
+                  data: { rm: perOne(r) ?? "" }, // "" = no rate: the converter shows "-"
                 }))}
               />
             </div>
@@ -246,6 +253,11 @@ const session = data?.session
 
 <script>
   import { ringgit } from "../lib/money";
+  import { loadState, pickOption, saveState } from "../lib/calc-state";
+
+  // Amount + currency in the URL and the last ones in localStorage (like the calculators).
+  const KEY = "kadar-tukaran";
+  const NAMES = ["jumlah", "mata"];
 
   const initFx = () => {
     const form = document.getElementById("fx");
@@ -261,7 +273,12 @@ const session = data?.session
     const money = (n: number, code: string) =>
       `${code} ${ringgit(Math.round(n * 100))}`;
 
+    const saved = loadState(KEY, NAMES);
+    if (saved?.jumlah && Number(saved.jumlah) >= 0) amount.value = saved.jumlah;
+    pickOption(currency, saved?.mata);
+
     const update = () => {
+      saveState(KEY, NAMES, { jumlah: amount.value, mata: currency.value });
       const rmPerOne = Number(currency.selectedOptions[0]?.dataset.rm);
       const n = Number(amount.value);
       const code = currency.value;

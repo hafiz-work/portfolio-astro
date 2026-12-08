@@ -1,7 +1,7 @@
 ---
 export const prerender = true;
 import ProjectLayout from "../../../layouts/ProjectLayout.astro";
-import { TextEditor } from "../../../components/ui/TextEditor";
+import { RICH_TEXT_CLASS, renderRichText } from "../../../lib/sanitize";
 import {
   getPublicProjectPolicy,
   getPublicProjects,
@@ -80,12 +80,7 @@ const hasPolicy = Boolean(policy?.privacyPolicy);
             </span>
             <span class="tag">read-only</span>
           </div>
-          <TextEditor
-            content={policy?.privacyPolicy ?? ""}
-            editable={false}
-            showToolbar={false}
-            client:load
-          />
+          <div class={RICH_TEXT_CLASS} set:html={renderRichText(policy?.privacyPolicy ?? "")} />
         </div>
       </div>
     ) : (

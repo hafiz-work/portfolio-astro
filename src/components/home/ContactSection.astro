@@ -240,34 +240,14 @@ import { CONTACT_EMAIL, TURNSTILE_SITE_KEY as turnstileSiteKey } from "../../lib
 
 <script>
   import { submitContactForm } from "../../lib/contact";
+  import { createTurnstile } from "../../lib/turnstile";
 
   let contactController: AbortController | null = null;
 
-  // Turnstile state lives at module scope so it survives the section's
-  // re-inits (astro:page-load) and one submit -> reset cycle.
-  let turnstileWidgetId: string | null = null;
-  let pendingTurnstile: ((token: string) => void) | null = null;
-  // The widget can finish before the visitor submits, so the token is kept
-  // rather than only handed to a pending submit.
-  let turnstileToken = "";
-
-  // A challenge that never calls back must not leave the button spinning.
-  const TURNSTILE_TIMEOUT_MS = 15_000;
-
-  const settleTurnstile = (token: string) => {
-    const resolve = pendingTurnstile;
-    pendingTurnstile = null;
-    resolve?.(token);
-  };
-
-  const resetTurnstile = () => {
-    pendingTurnstile = null;
-    turnstileToken = "";
-    const turnstile = (window as any).turnstile;
-    if (turnstileWidgetId && turnstile?.reset) {
-      turnstile.reset(turnstileWidgetId);
-    }
-  };
+  // One widget per container: a re-init on the same page (astro:page-load also fires on
+  // the first load) keeps it; a View Transition brings a new container, so a new widget.
+  let turnstile: ReturnType<typeof createTurnstile> | null = null;
+  let turnstileContainer: HTMLElement | null = null;
 
   const initContactSection = () => {
     const form = document.getElementById(
@@ -287,92 +267,11 @@ import { CONTACT_EMAIL, TURNSTILE_SITE_KEY as turnstileSiteKey } from "../../lib
     if (!form || !submitBtn) return;
 
     const turnstileSiteKey = form.dataset.turnstileSiteKey || "";
-    const turnstileContainer = document.getElementById("turnstile-contact");
-
-    // A View Transition replaces the container, which drops the old widget.
-    if (turnstileContainer && !turnstileContainer.querySelector("iframe")) {
-      turnstileWidgetId = null;
+    const container = document.getElementById("turnstile-contact");
+    if (container !== turnstileContainer) {
+      turnstileContainer = container;
+      turnstile = createTurnstile("turnstile-contact", turnstileSiteKey, "contact");
     }
-
-    // Explicit render: the page keeps the widget id so each attempt can
-    // execute, then reset (tokens are single-use). The challenge is only
-    // visible when Cloudflare asks for interaction.
-    const renderTurnstile = () => {
-      const turnstile = (window as any).turnstile;
-      if (!turnstileContainer || !turnstileSiteKey || turnstileWidgetId) return;
-      if (!turnstile?.render) return;
-      turnstileWidgetId = turnstile.render(turnstileContainer, {
-        sitekey: turnstileSiteKey,
-        action: "contact",
-        execution: "execute",
-        appearance: "interaction-only",
-        callback: (token: string) => {
-          turnstileToken = token || "";
-          settleTurnstile(turnstileToken);
-        },
-        "error-callback": () => settleTurnstile(""),
-      });
-    };
-
-    // The loader is async and can land after this script, so poll briefly
-    // rather than depend on a global onload callback.
-    if (turnstileSiteKey && !turnstileWidgetId) {
-      if ((window as any).turnstile?.render) {
-        renderTurnstile();
-      } else {
-        let tries = 0;
-        const timer = setInterval(() => {
-          if ((window as any).turnstile?.render) {
-            clearInterval(timer);
-            renderTurnstile();
-          } else if (++tries > 100) {
-            clearInterval(timer);
-          }
-        }, 100);
-      }
-    }
-
-    // One token per attempt. Resolves to "" when the challenge cannot run.
-    const executeTurnstile = (): Promise<string> =>
-      new Promise((resolve) => {
-        const turnstile = (window as any).turnstile;
-        if (!turnstileSiteKey || !turnstileWidgetId || !turnstile?.execute) {
-          resolve("");
-          return;
-        }
-
-        // A token that arrived before this submit is still valid and single-use:
-        // consume it instead of executing again (executing on a finished widget
-        // never calls back).
-        if (turnstileToken) {
-          const token = turnstileToken;
-          turnstileToken = "";
-          resolve(token);
-          return;
-        }
-
-        const existing = turnstile.getResponse?.(turnstileWidgetId);
-        if (existing) {
-          resolve(existing);
-          return;
-        }
-
-        let settled = false;
-        const finish = (token: string) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          resolve(token);
-        };
-        const timer = setTimeout(() => finish(""), TURNSTILE_TIMEOUT_MS);
-
-        pendingTurnstile = finish;
-        try {
-          turnstile.execute(turnstileWidgetId);
-        } catch {
-          settleTurnstile("");
-        }
-      });
 
     contactController?.abort();
     contactController = new AbortController();
@@ -447,7 +346,7 @@ import { CONTACT_EMAIL, TURNSTILE_SITE_KEY as turnstileSiteKey } from "../../lib
 
         try {
           if (turnstileSiteKey) {
-            const token = await executeTurnstile();
+            const token = turnstile ? await turnstile.execute() : "";
             if (!token) {
               showError(
                 "Couldn't run the spam check. Please reload and try again, or email me directly.",
@@ -475,7 +374,7 @@ import { CONTACT_EMAIL, TURNSTILE_SITE_KEY as turnstileSiteKey } from "../../lib
         } finally {
           submitBtn.disabled = false;
           submitBtn.innerHTML = originalContent;
-          resetTurnstile();
+          turnstile?.reset();
         }
       },
       { signal },

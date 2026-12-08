@@ -17,10 +17,12 @@ if (!post) {
 }
 
 const publishedISO = post.publishedDate ?? post.createdAt;
+// Malaysian day: the Worker runs in UTC, and a createdAt fallback before 08:00 MYT was "yesterday".
 const dateLabel = new Date(publishedISO).toLocaleDateString("en-US", {
   month: "long",
   day: "numeric",
   year: "numeric",
+  timeZone: "Asia/Kuala_Lumpur",
 });
 
 const metaDescription =

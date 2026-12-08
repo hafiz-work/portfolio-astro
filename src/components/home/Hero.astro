@@ -464,6 +464,8 @@ const tokClass: Record<string, string> = {
 </style>
 
 <script>
+    import { copyText } from "../../lib/clipboard";
+
     // Hovering a JSON line highlights the card field it renders, and back.
     const initHeroDemo = () => {
         const demo = document.getElementById("hero-demo");
@@ -615,13 +617,11 @@ const tokClass: Record<string, string> = {
         const label = btn.querySelector<HTMLElement>("[data-copy-label]");
         btn.addEventListener("click", async () => {
             const email = btn.dataset.email ?? "";
-            try {
-                await navigator.clipboard.writeText(email);
-                if (label) label.textContent = "Copied";
-            } catch {
+            if (!(await copyText(email))) {
                 window.location.href = `mailto:${email}`;
                 return;
             }
+            if (label) label.textContent = "Copied";
             window.setTimeout(() => {
                 if (label) label.textContent = "Copy";
             }, 1600);

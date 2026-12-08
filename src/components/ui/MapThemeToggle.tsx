@@ -10,6 +10,10 @@ import { Clock, Moon, Sun } from "lucide-react";
  *   const { resolvedTheme, preference, cycle } = useMapTheme();
  *   <Map theme={resolvedTheme}> … <MapThemeToggle preference={preference} onCycle={cycle} />
  */
+/** The floating control pill on every map (this toggle, "Lokasi saya", camera presets): one control language. */
+export const MAP_PILL =
+  "flex items-center gap-1.5 rounded-full border border-gray-950/10 bg-white/90 px-2 py-1 text-xs font-medium text-gray-600 shadow-sm backdrop-blur-sm transition-colors hover:bg-white sm:px-2.5 dark:border-white/10 dark:bg-gray-900/90 dark:text-gray-300 dark:hover:bg-gray-900";
+
 export type MapThemePreference = "auto" | "light" | "dark";
 
 const MAP_THEME_KEY = "map-theme";
@@ -88,7 +92,7 @@ export function MapThemeToggle({
       onClick={onCycle}
       aria-label={`${t.aria}: ${t[preference]}. ${t.hint}`}
       title={`${t.aria}: ${t[preference]}`}
-      className={`flex items-center gap-1.5 rounded-full border border-gray-950/10 bg-white/90 px-2 py-1 text-xs font-medium text-gray-600 shadow-sm backdrop-blur-sm transition-colors hover:bg-white sm:px-2.5 dark:border-white/10 dark:bg-gray-900/90 dark:text-gray-300 dark:hover:bg-gray-900 ${className}`}
+      className={`${MAP_PILL} ${className}`}
     >
       <Icon className="size-3.5 shrink-0" />
       <span className="leading-none">{t[preference]}</span>

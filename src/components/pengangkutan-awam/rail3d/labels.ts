@@ -21,7 +21,12 @@ export type LabelPoint = {
   under: boolean;
   /** Interchange or end of a line: named first when names compete for space. */
   major?: boolean;
+  /** labelKey(name): how a station name is matched (case, spaces and punctuation ignored). */
+  key: string;
 };
+
+/** The match key for a station name: "KL Sentral", "kl sentral · KJ15" -> "klsentral". */
+export const labelKey = (name: string) => name.toLowerCase().split(' · ')[0].replace(/[^a-z0-9]/g, '');
 
 export type LabelOptions = {
   /** Elements to keep. Beyond this the nearest are shown and the rest hidden. */
@@ -31,8 +36,9 @@ export type LabelOptions = {
 };
 
 export type Labels = {
-  /** Reproject every label for the current camera. Call at most every second frame. */
-  update: (camera: THREE.Camera) => void;
+  /** Reproject every label for the current camera. Call at most every second frame. `only`
+   * (labelKey -> rank, 0 first): show just these stations - a planned journey's - best rank first. */
+  update: (camera: THREE.Camera, only?: Map<string, number> | null) => void;
   /** Hide every label until the next update(). */
   hide: () => void;
   dispose: () => void;
@@ -118,15 +124,17 @@ export function createLabels(
   ro.observe(host);
 
   return {
-    update(camera) {
+    update(camera, only) {
       if (disposed) return;
       const { w, h } = size;
       if (!w || !h) return;
 
-      const visible: { point: LabelPoint; sx: number; sy: number; d: number }[] = [];
+      const visible: { point: LabelPoint; sx: number; sy: number; d: number; lift: boolean }[] = [];
       const cx = w / 2;
       const cy = h / 2;
       for (const point of points) {
+        const rank = only ? only.get(point.key) : point.major ? 0 : 1;
+        if (rank === undefined) continue;
         scratch.set(point.x, point.y, point.z);
         scratch.project(camera);
         if (scratch.z > 1) continue;
@@ -137,7 +145,9 @@ export function createLabels(
           sy: (-scratch.y * 0.5 + 0.5) * h,
           // Interchanges and termini first, then nearest the middle of the view - so a whole-valley
           // view names the whole network, not just the cluster around KL city centre.
-          d: (point.major ? 0 : 1e7) + Math.hypot((scratch.x * 0.5 + 0.5) * w - cx, (-scratch.y * 0.5 + 0.5) * h - cy),
+          d: rank * 1e7 + Math.hypot((scratch.x * 0.5 + 0.5) * w - cx, (-scratch.y * 0.5 + 0.5) * h - cy),
+          // A journey's start / change / end carry a marker: name it above the marker, not on it.
+          lift: !!only && rank === 0,
         });
       }
       visible.sort((a, b) => a.d - b.d);
@@ -165,7 +175,7 @@ export function createLabels(
         el.dataset.sx = String(v.sx);
         el.dataset.sy = String(v.sy);
         if (el.style.display) el.style.display = '';
-        el.style.transform = `translate(${v.sx.toFixed(1)}px, ${v.sy.toFixed(1)}px) translate(-50%, -130%)`;
+        el.style.transform = `translate(${v.sx.toFixed(1)}px, ${v.sy.toFixed(1)}px) translate(-50%, ${v.lift ? 'calc(-100% - 16px)' : '-130%'})`;
         if (!entries[n] || entries[n].el !== el) entries[n] = { el, point: v.point };
         else entries[n].point = v.point;
         n++;
@@ -194,7 +204,7 @@ function labelWidth(p: LabelPoint) {
 export function labelPointsFrom(stations: Station[], linesByStop: Map<string, string[]>): LabelPoint[] {
   const seen = new Map<string, LabelPoint>();
   for (const s of stations) {
-    const key = s.name.toLowerCase().split(' · ')[0].replace(/[^a-z0-9]/g, '');
+    const key = labelKey(s.name);
     const prev = seen.get(key);
     const codes = linesByStop.get(s.id) ?? [];
     if (prev) {
@@ -210,6 +220,7 @@ export function labelPointsFrom(stations: Station[], linesByStop: Map<string, st
       z: s.z,
       lines: [...codes],
       under: s.under,
+      key,
     });
   }
   return [...seen.values()];

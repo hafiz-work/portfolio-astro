@@ -1,12 +1,11 @@
 ---
 import Annot from "./Annot.astro";
-import TextReveal from "../great-ui/TextReveal";
 import TechHeading from "./TechHeading.astro";
 /**
  * tailwindcss.com section header: eyebrow row, heading row, faint class
  * annotation (live, see Annot.astro), lead row - each on its own full-bleed hairline row.
  * Optional `action` slot sits to the right of the heading on sm+.
- * Title effect: TextReveal below lg, TechText on lg+ (see TechHeading).
+ * Title effect: `.text-reveal` (CSS, no JS) below lg, TechText on lg+ (see TechHeading).
  */
 interface Props {
   eyebrow?: string;
@@ -46,7 +45,7 @@ const hasAction = Astro.slots.has("action");
           fontSize={Heading === "h1" ? 60 : 48}
           box={Heading === "h1" ? "-my-7 h-30" : "-my-6 h-24"}
         >
-          <TextReveal client:visible text={title} />
+          <span class="text-reveal">{title}</span>
         </TechHeading>
       </Heading>
       {

@@ -188,6 +188,7 @@ const groups = ["Pages", "Sections", "Actions"] as const;
 </dialog>
 
 <script>
+  import { copyText } from "../../lib/clipboard";
   import { CONTACT_EMAIL } from "../../lib/constants";
   import { isResumePdfHref, trackResumeDownload } from "../../lib/track";
 
@@ -257,11 +258,7 @@ const groups = ["Pages", "Sections", "Actions"] as const;
       const { href, action, external } = el.dataset;
       close();
       if (action === "copy-email") {
-        try {
-          await navigator.clipboard.writeText(CONTACT_EMAIL);
-        } catch {
-          window.location.href = `mailto:${CONTACT_EMAIL}`;
-        }
+        if (!(await copyText(CONTACT_EMAIL))) window.location.href = `mailto:${CONTACT_EMAIL}`;
         return;
       }
       if (!href) return;
