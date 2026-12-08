@@ -97,6 +97,7 @@ One doc each in `docs/features/` - read it before touching the feature:
 | Projects (CMS, case studies, app policies) | `/projects` | `projects.md` |
 | Blog | `/blog` | `blog.md` |
 | Quotes | `/quotes` | `quotes.md` |
+| Tanya AI (floating portfolio chat bubble) | all public pages | `tanya.md` |
 | Account, public profile | `/login`, `/account/*`, `/u/<username>` | `account.md` |
 | Family tree (privacy rules - read first) | `/family` | `family.md` |
 | Admin modules, App Access | `/admin/*` | `admin.md` |

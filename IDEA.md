@@ -51,43 +51,6 @@ negeri mula mengumumkan; negeri yang belum umum = "belum diumumkan", tiada angka
 - **Caution:** religious matter - official state sources only, never blogs/mirrors; add it to `/kalkulator-zakat` (`docs/features/kalkulator-zakat.md`) or its own route.
 - **Effort:** small-medium (data entry per state).
 
-## 25. Tanya AI tentang portfolio - `/tanya`
-
-Owner's idea, 2026-12-08: visitors chat with our AI about the portfolio only (for now), starting from preset
-questions; standard, professional chat UI/UX.
-
-- **Why:** a recruiter or client gets "what has he built with React?" answered in one line, with links,
-  instead of reading every page.
-- **Context (portfolio only):** the backend builds it from **public** data only: projects (confidential ones
-  never name the client, same rule as `useAiField`), experiences, tech stack, published blog titles +
-  excerpts, the public profile. Never family, admin, user or contact data. Off-topic questions get a polite
-  "I can only answer about Hafiz's work" + a link to `/contact`. Replies in the visitor's language (BM / EN).
-- **Preset questions** (chips in the empty state, 4-6): e.g. "Projek apa yang pernah dibina?", "Tech stack
-  utama?", "Pengalaman kerja?", "Boleh diupah untuk projek freelance?" (-> `/contact`). Owner-editable later
-  if wanted; hard-coded first.
-- **UI/UX (standard chat):** own page `/tanya` (no floating widget on every page: it would load chat JS
-  everywhere and sit on the phone tab bar), linked from the home hero, `/projects` and the command palette.
-  - Greeting and preset chips when empty; soft user bubble, plain AI text (like the admin chat).
-  - A streamed reply with a Stop button. Use streaming only if the backend route can send it; otherwise show
-    a thinking row.
-  - Copy on each answer. Answers link to `/projects/<slug>` etc.
-  - "Jawapan AI boleh silap" under the composer. Error, retry and "limit reached" states.
-  - Enter sends, Shift+Enter adds a new line. Replies are announced with `aria-live="polite"`.
-  - Phones: full height, the composer above the tab bar and the keyboard (safe areas).
-- **Reuse:** the admin AI chat pieces (`ChatComposer`, `ChatMessageRow` / `ThinkingRow`, `ChatMarkdown` on
-  `lib/chat-markdown.ts` - DOM only, same-site links only), restyled to the public palette (gray/sky,
-  `.btn-pill-*`); `createTurnstile` (action `ask`).
-- **Backend (hono-workers):** a public `POST` route, and a new AI use case (`public_chat`) in `AI_ROUTES` so
-  the model is picked in `/admin/ai`. No tools.
-  - **Owner switch:** a `FEATURES` entry, so it can be turned off in `/admin/showcase-modules`.
-  - **Limits:** Turnstile on the first message; per-IP and global daily caps in D1 (no KV); max message length;
-    only the last ~6 turns sent.
-  - **Storage:** no server-side history for visitors (privacy, cost). Chats live in `sessionStorage` only.
-- **Risk:** a public LLM endpoint is a cost/abuse target - the switch, caps and Turnstile are not optional.
-  Prompt injection can't reach private data or tools (there are none, and the context is public), so the
-  worst case is off-topic text.
-- **Effort:** medium (backend route + caps + context builder; frontend page reusing the chat parts).
-
 ## PATI enforcement hotspot map
 
 Idea, not started: full spec in `docs/idea/PATI_Enforcement_Heatmap_Agent_Spec.md` (owner decides its two open

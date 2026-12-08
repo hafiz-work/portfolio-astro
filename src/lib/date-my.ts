@@ -17,6 +17,10 @@ export const todayMY = (now = new Date()) => MY_DAY.format(now);
 export const formatIsoMs = (ymd: string, opts: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat("ms-MY", { timeZone: "UTC", ...opts }).format(new Date(`${ymd}T00:00:00Z`));
 
+/** An API timestamp as Malaysian wall-clock: "9 Dis, 12:00 PG". */
+export const formatMyt = (iso: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) =>
+  new Intl.DateTimeFormat("ms-MY", { timeZone: "Asia/Kuala_Lumpur", ...opts }).format(new Date(iso));
+
 /** "2027-02-08" -> "08/02/2027"; anything else -> "". */
 export function isoToDmy(iso: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso ?? "");
