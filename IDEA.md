@@ -138,6 +138,8 @@ Checked 2026-10-21 (idea from a friend: taska / tadika / rumah pengasuh).
 
 ## 6. Kalkulator Zakat - `/kalkulator-zakat`
 
+**Built 2026-12-08 for Wilayah Persekutuan savings only** (PPZ-MAIWP nisab). Next: other states, each from its own zakat authority; zakat emas (uruf 800 g perhiasan WP).
+
 - **Data:** gold price from #2 (Kijang Emas) for nisab.
 - **Why:** searched often.
 - **Effort:** medium.

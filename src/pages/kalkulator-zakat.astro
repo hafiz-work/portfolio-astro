@@ -1,0 +1,144 @@
+---
+import Alert from "../components/ui/Alert.astro";
+import Disclaimer from "../components/ui/Disclaimer.astro";
+import BackLink from "../components/ui/BackLink.astro";
+import TechHeading from "../components/layout/TechHeading.astro";
+import PublicLayout from "../layouts/PublicLayout.astro";
+import { ZAKAT_RULES, ZAKAT_SOURCE } from "../data/zakat";
+import { latestNisab } from "../lib/zakat";
+import { isoToDmy } from "../lib/date-my";
+import { rm } from "../lib/money";
+export const prerender = true;
+
+const nisab = latestNisab();
+---
+
+<PublicLayout
+  title="Kalkulator Zakat Simpanan (Wilayah Persekutuan) | Hafiz Bahtiar"
+  description="Kira zakat wang simpanan mengikut nisab rasmi PPZ-MAIWP - 2.5% daripada baki akhir semua akaun apabila cukup nisab dan haul. Dikira terus di peranti."
+>
+  <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
+    <BackLink />
+    <div class="line-y">
+      <h1 class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl">
+        <TechHeading text="Zakat Simpanan" fontSize={96} fontWeight={400} box="-my-12 h-48" />
+      </h1>
+    </div>
+    <div class="line-y mt-10">
+      <p class="mx-2 text-lg">
+        Zakat wang simpanan bagi Wilayah Persekutuan, mengikut nisab dan
+        kaedah PPZ-MAIWP.
+      </p>
+    </div>
+
+    <div class="line-y mt-10">
+      <dl class="grid grid-cols-2 gap-px bg-gray-950/5 dark:bg-white/10">
+        <div class="bg-white px-4 py-6 sm:px-6 dark:bg-gray-950">
+          <dt class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">Nisab {nisab.year}</dt>
+          <dd class="mt-2 text-3xl font-medium tracking-tighter tabular-nums sm:text-4xl">{rm(nisab.nisabSen)}</dd>
+          <dd class="text-xs/5 text-gray-500 dark:text-gray-400">85 g emas × {rm(nisab.goldPerGramSen)} segram</dd>
+        </div>
+        <div class="bg-white px-4 py-6 sm:px-6 dark:bg-gray-950">
+          <dt class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">Kadar</dt>
+          <dd class="mt-2 text-3xl font-medium tracking-tighter tabular-nums sm:text-4xl">2.5%</dd>
+          <dd class="text-xs/5 text-gray-500 dark:text-gray-400">Daripada jumlah, apabila cukup nisab dan haul</dd>
+        </div>
+      </dl>
+    </div>
+    <div id="zakat-lama" hidden data-year={nisab.year} class="line-y mt-4">
+      <Alert variant="warning" class="mx-2">
+        Nisab {nisab.year} dipaparkan - nisab tahun ini belum dimasukkan.
+        Semak nilai terkini di PPZ-MAIWP.
+      </Alert>
+    </div>
+
+    <div class="line-y mt-10">
+      <form id="zakat" class="mx-2 grid gap-3 sm:max-w-md">
+        <label class="grid gap-1.5 text-sm/6 font-medium">
+          Jumlah baki akhir semua akaun simpanan (RM)
+          <input
+            id="zakat-baki"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="0.01"
+            placeholder="contoh 45000"
+            class="field h-10"
+          />
+        </label>
+        <p class="text-xs/5 text-gray-500 dark:text-gray-400">
+          Campurkan baki terakhir setiap akaun simpanan pada akhir tempoh
+          setahun simpanan anda. Akaun yang zakatnya sudah dibayar oleh
+          institusi tetap dikira untuk nisab - rujuk PPZ-MAIWP sama ada
+          zakatnya perlu dibayar lagi.
+        </p>
+      </form>
+    </div>
+
+    <div class="line-y mt-10" aria-live="polite">
+      <div class="mx-2">
+        <p class="eyebrow">Zakat simpanan</p>
+        <p id="zakat-hasil" class="mt-2 text-4xl font-medium tracking-tighter tabular-nums sm:text-5xl">-</p>
+        <p id="zakat-nota" class="mt-1 text-sm/6 text-gray-600 dark:text-gray-400">
+          Masukkan jumlah baki untuk mengira.
+        </p>
+      </div>
+    </div>
+
+    <div class="line-y mt-10">
+      <p class="mx-2 text-xs/5 text-gray-500 dark:text-gray-400">
+        Nisab daripada{" "}
+        <a href={ZAKAT_SOURCE} target="_blank" rel="noopener noreferrer" class="link">Arkib Nisab Tahunan PPZ-MAIWP</a>,
+        disemak {isoToDmy(nisab.verified)}. Kaedah:{" "}
+        <a href={ZAKAT_RULES} target="_blank" rel="noopener noreferrer" class="link">Zakat Wang Simpanan (PPZ-MAIWP)</a>.
+        Negeri lain menetapkan nisab dan kaedah sendiri - rujuk lembaga zakat
+        negeri anda. Dikira terus di peranti; jumlah anda tidak dihantar ke mana-mana.
+      </p>
+    </div>
+
+    <div class="line-y mt-6">
+      <Disclaimer class="mx-2" sources={[{ name: "PPZ-MAIWP", href: ZAKAT_SOURCE }]}>
+        Ini anggaran berdasarkan nisab yang diterbitkan PPZ-MAIWP. Untuk
+        keadaan khusus (haul, hutang, akaun bersama), rujuk amil atau
+        PPZ-MAIWP - keputusan mereka adalah muktamad.
+      </Disclaimer>
+    </div>
+    <div class="mb-16 sm:mb-46"></div>
+  </div>
+</PublicLayout>
+
+<script>
+  import { zakatSimpanan } from "../lib/zakat";
+  import { rm } from "../lib/money";
+  import { todayMY } from "../lib/date-my";
+
+  const init = () => {
+    const form = document.getElementById("zakat");
+    if (!form || form.dataset.bound === "1") return;
+    form.dataset.bound = "1";
+    const baki = document.getElementById("zakat-baki") as HTMLInputElement;
+    const hasil = document.getElementById("zakat-hasil")!;
+    const nota = document.getElementById("zakat-nota")!;
+    const lama = document.getElementById("zakat-lama")!;
+    lama.hidden = Number(todayMY().slice(0, 4)) <= Number(lama.dataset.year);
+
+    const update = () => {
+      const sen = Math.round(Number(baki.value) * 100);
+      if (baki.value === "" || !Number.isSafeInteger(sen) || sen < 0) {
+        hasil.textContent = "-";
+        nota.textContent = "Masukkan jumlah baki untuk mengira.";
+        return;
+      }
+      const r = zakatSimpanan(sen);
+      hasil.textContent = rm(r.zakatSen);
+      nota.textContent = r.wajib
+        ? `Cukup nisab (${rm(r.nisabSen)}) - zakat 2.5% daripada ${rm(sen)}.`
+        : `Belum cukup nisab - kurang ${rm(r.nisabSen - sen)} lagi. Tiada zakat simpanan wajib.`;
+    };
+    baki.addEventListener("input", update);
+    form.addEventListener("submit", (e) => e.preventDefault());
+    update();
+  };
+  init();
+  document.addEventListener("astro:page-load", init);
+</script>

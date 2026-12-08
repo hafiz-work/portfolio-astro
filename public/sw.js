@@ -38,6 +38,7 @@ const PAGES = new Set([
   "/derma-darah",
   "/inflasi",
   "/harga-emas",
+  "/kalkulator-zakat",
   "/kalkulator-gaji",
   "/kalkulator-bil-elektrik",
   "/kalkulator-cukai-jalan",
