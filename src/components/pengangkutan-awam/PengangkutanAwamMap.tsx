@@ -3,8 +3,9 @@ import { Accessibility, AlertTriangle, ChevronDown, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Select } from "@/components/ui/Select";
 import type { BusPosition } from "@/lib/pengangkutan-awam";
-import { distanceKm, geoErrorText, locateOnce } from "@/lib/geo";
+import { directionsUrl, distanceKm, geoErrorText, locateOnce } from "@/lib/geo";
 import { setParam } from "@/lib/url";
+import { todayMY } from "@/lib/date-my";
 import { CHANGE_WALK_MIN, journeyMinutes, lastDeparture, nearestStations, planRoute, serviceOn, seq, sliceShape, stationNames, trainTimesOn, type Journey, type LineTimes, type RailService, type RailStation } from "./rail-route";
 import { snap, type Path, type Snap } from "./bus-path";
 // The map (2D and 3D are one MapLibre map; the switch animates the tilt) pulls in three.js and
@@ -14,7 +15,7 @@ import { headTo } from "./rail3d/network";
 import { nowLocal } from "./rail3d/trains";
 import type { RouteLine, Vehicle, View } from "./rail3d/engine";
 import type { BusStop } from "./rail3d/geo";
-import { SHEET_CARD } from "./map-sheet";
+import { CARD, SHEET_CARD } from "./map-sheet";
 
 /**
  * /pengangkutan-awam: live vehicles of one operator on the shared map (Rail3D: buses glide to each
@@ -42,10 +43,22 @@ const IDLE_MS = 10 * 60_000;
 const ACTIVITY = ["pointerdown", "keydown", "wheel", "touchstart"] as const;
 // The full screen under the sticky navbar (h-14), across the whole page column.
 const MAP_BOX = "relative h-[calc(100dvh-3.5rem)] min-h-128 overflow-hidden";
-/** Every card floating on the map: one look for the rail and bus views. */
-const CARD =
-  "rounded-xl bg-white/95 text-gray-950 shadow-lg ring-1 ring-gray-950/10 backdrop-blur-sm dark:bg-gray-900/95 dark:text-white dark:ring-white/10";
 const FEED_KEY = "pengangkutan-awam:feed";
+const kmText = (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`);
+
+/** The X at the top right of a card on the map. */
+function CloseButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Tutup"
+      className="absolute top-3 right-3 rounded-full p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+    >
+      <X className="size-4" />
+    </button>
+  );
+}
 const PILL =
   "rounded-full border border-gray-950/10 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-60 dark:border-white/10 dark:text-gray-200 dark:hover:bg-gray-800";
 
@@ -440,7 +453,7 @@ function BusView({ fs, feed, feeds, feedSelect }: { fs: Fullscreen; feed: string
           .sort((a, b) => a.km - b.km)[0];
         if (!best) return setNear({ text: "tiada bas untuk dipilih" });
         setPicked(best.v.id);
-        const km = best.km < 1 ? `${Math.round(best.km * 1000)} m` : `${best.km.toFixed(1)} km`;
+        const km = kmText(best.km);
         setNear({ text: `bas terdekat ${km} dari anda (${best.v.route === "-" ? "laluan tidak diketahui" : `Laluan ${best.v.route}`})` });
       },
       (err) => setNear({ text: geoErrorText(err).toLowerCase() }),
@@ -555,14 +568,7 @@ function BusView({ fs, feed, feeds, feedSelect }: { fs: Fullscreen; feed: string
           <>
             {stops && selStop != null && stops.list[selStop] && (
               <div className={cn(CARD, SHEET_CARD, "relative order-3")}>
-                <button
-                  type="button"
-                  onClick={() => setSelStop(null)}
-                  aria-label="Tutup"
-                  className="absolute top-3 right-3 rounded-full p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
-                >
-                  <X className="size-4" />
-                </button>
+                <CloseButton onClick={() => setSelStop(null)} />
                 <BusStopDetail
                   stop={stops.list[selStop]}
                   paths={paths[stops.route[selStop]] ?? []}
@@ -575,14 +581,7 @@ function BusView({ fs, feed, feeds, feedSelect }: { fs: Fullscreen; feed: string
             )}
             {sel && (
               <div className={cn(CARD, SHEET_CARD, "relative order-1 p-4 pr-10")}>
-                <button
-                  type="button"
-                  onClick={() => setPicked(null)}
-                  aria-label="Tutup"
-                  className="absolute top-3 right-3 rounded-full p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
-                >
-                  <X className="size-4" />
-                </button>
+                <CloseButton onClick={() => setPicked(null)} />
                 <h3 className="font-semibold">{sel.route === "-" ? "Laluan tidak diketahui" : `Laluan ${sel.route}`}</h3>
                 {sel.routeName && <p className="text-sm/6 text-gray-600 dark:text-gray-400">{sel.routeName}</p>}
                 <p className="mt-1 text-xs/5 text-gray-500 dark:text-gray-400">{[sel.plate, sel.at ? `kedudukan ${ago(sel.at, now)}` : ""].filter(Boolean).join(" · ")}</p>
@@ -815,7 +814,7 @@ function RailView({ fs, feedSelect }: { fs: Fullscreen; feedSelect: React.ReactN
                             </span>
                           </span>
                           <span className="shrink-0 text-right text-xs tabular-nums text-gray-600 dark:text-gray-300">
-                            {km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`}
+                            {kmText(km)}
                             <span className="block text-gray-500 dark:text-gray-400">~{walkMin} minit jalan kaki</span>
                           </span>
                         </button>
@@ -877,14 +876,7 @@ function RailView({ fs, feedSelect }: { fs: Fullscreen; feedSelect: React.ReactN
             )}
             {selected && (
               <div className={cn(CARD, SHEET_CARD, "relative order-1")}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(null)}
-                  aria-label="Tutup"
-                  className="absolute top-3 right-3 rounded-full p-1.5 text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
-                >
-                  <X className="size-4" />
-                </button>
+                <CloseButton onClick={() => onSelect(null)} />
                 <StationDetail rail={rail} id={selected} shownLine={journey ? "-" : line} select={onSelect} onFrom={fromHere} onTo={toHere} />
               </div>
             )}
@@ -1029,7 +1021,7 @@ function BusStopDetail({
       .sort((a, b) => a.m - b.m)
       .slice(0, 3)
     : [];
-  const directions = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=transit`;
+  const directions = directionsUrl(lat, lng, "transit");
   return (
     <div className="p-4 pt-3 sm:pt-4">
       <h2 className="pr-8 text-xl font-semibold tracking-tight">{title}</h2>
@@ -1105,10 +1097,10 @@ function StationDetail({
 }) {
   const station = rail.stations.find((s) => s.id === id)!;
   const here = rail.stations.filter((s) => s.name === station.name);
-  const directions = `https://www.google.com/maps/dir/?api=1&destination=${station.lat},${station.lng}&travelmode=transit`;
+  const directions = directionsUrl(station.lat, station.lng, "transit");
   // Malaysian weekday and date: the timetable that runs today, and whether the feed has run out.
   const { weekday } = nowLocal();
-  const today = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10).replaceAll("-", "");
+  const today = todayMY().replaceAll("-", "");
   let expired = false;
   return (
     <div className="p-4 pt-3 sm:pt-4">

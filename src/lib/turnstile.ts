@@ -1,4 +1,4 @@
-// Cloudflare Turnstile, explicit rendering - shared by /login and /register.
+// Cloudflare Turnstile, explicit rendering - shared by /login, /register and the home contact form.
 // The widget is kept (not re-rendered) because the page stays open after a failed
 // attempt and tokens are single-use: each attempt executes, then resets. It only
 // becomes visible if Cloudflare asks for interaction.

@@ -21,7 +21,7 @@ const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self
 const VERSION = "v2";
 const CACHE = `showcase-${VERSION}`;
 
-// Keep in step with the `apps` hrefs in src/pages/showcase.astro.
+// Keep in step with the `APPS` hrefs in src/data/showcase-apps.ts.
 const PAGES = new Set([
   "/showcase",
   "/pengangkutan-awam",

@@ -6,6 +6,8 @@ import Hero from "../components/home/Hero.astro";
 import ContactSection from "../components/home/ContactSection.astro";
 import FeaturedProjects from "../components/home/FeaturedProjects.astro";
 import MapSection from "../components/home/MapSection.astro";
+import AppCard from "../components/showcase/AppCard.astro";
+import { APPS, sortedApps } from "../data/showcase-apps";
 import SectionHeader from "../components/layout/SectionHeader.astro";
 import { CONTACT_EMAIL } from "../lib/constants";
 import {
@@ -40,6 +42,8 @@ const latestPost =
 		.sort((a, b) =>
 			(b.publishedDate ?? "").localeCompare(a.publishedDate ?? ""),
 		)[0]?.title ?? null;
+
+const publicApps = APPS.filter((a) => !a.gate).length;
 
 const FIRST_DEV_ROLE_YEAR = 2020; // Jom Dapur, Sep 2020
 const yearsExperience = Math.max(
@@ -305,6 +309,39 @@ const homeSchema = {
 		</SectionHeader>
 		<div class="h-10"></div>
 		<FeaturedProjects projects={projects} />
+	</section>
+
+	<!-- Showcase Section: five apps + a card to the full list (gated apps stay on /showcase) -->
+	<section id="showcase" class="scroll-offset">
+		<div class="section-gap"></div>
+		<SectionHeader
+			eyebrow="Showcase"
+			title="Small apps, free to use."
+			description="Malaysian public data made usable - prayer times, live buses, air quality, calculators. Built and hosted here."
+		>
+			<a slot="action" href="/showcase" class="btn-pill btn-pill-ghost">
+				View all {publicApps}
+				<span aria-hidden="true">&rarr;</span>
+			</a>
+		</SectionHeader>
+		<div class="h-10"></div>
+		<div class="line-y grid grid-cols-1 gap-2 p-2 sm:grid-cols-2 lg:grid-cols-3">
+			{sortedApps()
+				.filter((a) => !a.gate)
+				.slice(0, 5)
+				.map((app) => <AppCard app={app} heading="h3" compact />)}
+			<a href="/showcase" class="frame group block">
+				<div class="frame-inner pattern flex h-full flex-col justify-center gap-2 p-6 transition-colors group-hover:bg-gray-50 dark:group-hover:bg-white/5">
+					<p class="text-xl font-medium tracking-tight text-gray-950 dark:text-white">
+						All {publicApps} apps
+						<span class="ml-1 inline-block text-sky-500 transition-transform group-hover:translate-x-0.5" aria-hidden="true">&rarr;</span>
+					</p>
+					<p class="text-sm/6 text-gray-600 dark:text-gray-400">
+						Waktu solat, cuaca, kalkulator, cuti umum and more on the Showcase page.
+					</p>
+				</div>
+			</a>
+		</div>
 	</section>
 
 	<MapSection experiences={experiences} />

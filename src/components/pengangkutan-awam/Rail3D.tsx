@@ -11,20 +11,19 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, ChevronUp, Compass, Layers, Maximize2, Minimize2, Minus, Plus, RotateCcw, RotateCw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { MapThemeToggle, useMapTheme } from "@/components/ui/MapThemeToggle";
+import { MAP_PILL, MapThemeToggle, useMapTheme } from "@/components/ui/MapThemeToggle";
 import { geoErrorText, locateOnce } from "@/lib/geo";
 import { headTo, loadNetwork, type Network, type Station } from "./rail3d/network";
 import type { Engine, RouteLine, Vehicle, View } from "./rail3d/engine";
 import type { BusStop } from "./rail3d/geo";
 import { nowLocal, type Train } from "./rail3d/trains";
-import { SHEET_CARD } from "./map-sheet";
+import { CARD as PAGE_CARD, SHEET_CARD } from "./map-sheet";
 
-// Same look as the PointsMap control pills, so 2D and 3D share one control language.
-const PILL =
-  "flex items-center gap-1.5 rounded-full border border-gray-950/10 bg-white/90 px-2.5 py-1 text-xs font-medium text-gray-600 shadow-sm backdrop-blur-sm transition-colors hover:bg-white aria-pressed:bg-sky-600 aria-pressed:text-white dark:border-white/10 dark:bg-gray-900/90 dark:text-gray-300 dark:hover:bg-gray-900 dark:aria-pressed:bg-sky-600 dark:aria-pressed:text-white";
+// The map pill every map uses, always the wider padding, sky when pressed.
+const PILL = cn(MAP_PILL, "px-2.5 aria-pressed:bg-sky-600 aria-pressed:text-white dark:aria-pressed:bg-sky-600 dark:aria-pressed:text-white");
 
-/** One floating card on the map: the tool row, the Lapisan panel, the follow card, the camera row. */
-const CARD = "rounded-xl bg-white/95 text-xs text-gray-950 shadow-lg ring-1 ring-gray-950/10 backdrop-blur-sm dark:bg-gray-900/95 dark:text-white dark:ring-white/10";
+/** One floating card on the map (the Lapisan panel, the follow card, the camera row): the page's card, smaller text. */
+const CARD = `${PAGE_CARD} text-xs`;
 
 /** A labelled on/off row in the Lapisan panel. */
 function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (on: boolean) => void; label: string; hint?: string }) {

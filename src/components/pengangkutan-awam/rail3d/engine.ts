@@ -192,6 +192,9 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
   let theme: Theme = opts.theme ?? 'dark';
   let under = true;
   let flat = opts.view === '2d';
+  // The device's "reduce motion": no auto-orbit, and flights jump (MapLibre's own rule for
+  // non-essential moves). Read live, so a change applies at once. No in-page switch: this is it.
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   let route: RouteLine[] | null = null;
   const tilt = () => (flat ? { pitch: 0, bearing: 0 } : { pitch: CORE.pitch, bearing: CORE.bearing });
 
@@ -305,6 +308,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
   const hiddenLines = new Set<string>();
   const colour = new THREE.Color();
   let currentTrains: Train[] = [];
+  let timeAt = 0; // performance.now() of the last setTime that ran
 
   function paintTrains() {
     const n = Math.min(currentTrains.length, MAX_TRAINS);
@@ -495,16 +499,22 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
   let lastDraw = 0;
   let lastData = 0;
   const staleIds = new Set<string>();
-  function drawVehicles() {
+  /** `force`: something changed (positions, selection, style) - draw now. The frame loop passes false. */
+  function drawVehicles(force = true) {
     if (!styleReady) return; // style.load draws them
     const now = performance.now();
+    const src = map.getSource('vehicles') as MapLibreGL.GeoJSONSource | undefined;
+    // setData re-indexes every point in MapLibre's worker: ~15 a second is smooth for dots and labels.
+    const send = force || !src || now - lastData >= 66;
+    // Far out only those dots show, so skip the frames they don't use; closer in the 3D buses move every frame.
+    if (!send && map.getZoom() < BUS_ZOOM) return;
     const dt = lastDraw ? Math.min(0.5, (now - lastDraw) / 1000) : 1;
     lastDraw = now;
     const k = Math.min(1, (now - glideStart) / GLIDE_MS);
     const catchUp = 1 - Math.pow(0.5, dt / CATCH_S);
     const wall = Date.now() / 1000;
     drawnAt.clear();
-    const features = vehicles.map((v) => {
+    for (const v of vehicles) {
       let at: [number, number] = [v.lng, v.lat];
       let heading = v.bearing ?? drawnHeading.get(v.id) ?? 0;
       if (v.route && v.along != null && !(v.at != null && wall - v.at > STALE_S)) {
@@ -525,21 +535,22 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       }
       drawnAt.set(v.id, at);
       drawnHeading.set(v.id, heading);
-      const stale = v.at != null && wall - v.at > STALE_S;
-      if (stale) staleIds.add(v.id);
+      if (v.at != null && wall - v.at > STALE_S) staleIds.add(v.id);
       else staleIds.delete(v.id);
-      return { type: 'Feature' as const, properties: { id: v.id, label: v.label, sel: v.id === selVehicle, stale }, geometry: { type: 'Point' as const, coordinates: at } };
-    });
-    const data = { type: 'FeatureCollection' as const, features };
-    paintBuses();
-    const src = map.getSource('vehicles') as MapLibreGL.GeoJSONSource | undefined;
-    if (src) {
-      // setData re-indexes every point in MapLibre's worker: ~15 a second is smooth for dots and
-      // labels; the 3D buses above move every frame.
-      if (now - lastData < 66) return;
-      lastData = now;
-      return src.setData(data);
     }
+    paintBuses();
+    if (!send) return;
+    // Built only when sent: per frame it was a throwaway object for every bus.
+    lastData = now;
+    const data = {
+      type: 'FeatureCollection' as const,
+      features: vehicles.map((v) => ({
+        type: 'Feature' as const,
+        properties: { id: v.id, label: v.label, sel: v.id === selVehicle, stale: staleIds.has(v.id) },
+        geometry: { type: 'Point' as const, coordinates: drawnAt.get(v.id)! },
+      })),
+    };
+    if (src) return src.setData(data);
     map.addSource('vehicles', { type: 'geojson', data });
     map.addLayer(
       {
@@ -792,7 +803,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       mode = 'none';
       return;
     }
-    map.flyTo({ center: ll(marker.pos.x, marker.pos.z), zoom: Math.max(map.getZoom(), 16.5), pitch: flat ? 0 : 58, duration: 1400, essential: true, ...(want && { padding: want }) });
+    map.flyTo({ center: ll(marker.pos.x, marker.pos.z), zoom: Math.max(map.getZoom(), 16.5), pitch: flat ? 0 : 58, duration: 1400, ...(want && { padding: want }) });
     mode = flat ? 'none' : 'fly';
     flyStart = performance.now();
   }
@@ -813,21 +824,25 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
   function step() {
     raf = requestAnimationFrame(step);
     const now = performance.now();
-    if (onScreen && vehicles.length && (now - glideStart < GLIDE_MS || shownAlong.size)) drawVehicles();
+    if (onScreen && vehicles.length && (now - glideStart < GLIDE_MS || shownAlong.size)) drawVehicles(false);
     else lastDraw = 0;
     if (!onScreen || anim || pressed || now - wheelAt < 400 || map.isMoving()) return;
     if (mode === 'fly') {
       if (now - flyStart < 200) return;
       mode = 'orbit';
     }
-    const spin = mode === 'orbit';
+    // Reduce motion: never orbit. Without this MapLibre made each 30 degree slice instant, and the
+    // map spun 30 degrees a frame.
+    const spin = mode === 'orbit' && !reduce.matches;
     if (followId) {
       const t = followBus ? undefined : currentTrains.find((x) => x.id === followId);
       const at = followBus ? drawnAt.get(followId) : t && ll(t.x, t.z);
       if (!at) followId = null; // reached its terminus, or the bus left the feed
       else {
         anim = true;
-        map.easeTo({ center: at, bearing: spin ? map.getBearing() + ORBIT_DEG_S * 0.5 : undefined, duration: 500, easing: linear });
+        // essential: the user asked to follow; with reduce motion a smooth pan beats an instant
+        // jump every frame (a jump per frame also resets MapLibre's gesture handlers).
+        map.easeTo({ center: at, bearing: spin ? map.getBearing() + ORBIT_DEG_S * 0.5 : undefined, duration: 500, easing: linear, essential: true });
         return;
       }
     }
@@ -906,6 +921,12 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       map.fitBounds([Math.min(...lng), Math.min(...lat), Math.max(...lng), Math.max(...lat)], { padding: 60, ...tilt(), duration: 1200 });
     },
     setTime(seconds, weekday) {
+      // Zoomed out a train moves well under a pixel a frame: 15 updates a second look the same, and
+      // the map idles in between instead of redrawing globe, buildings and hills every frame.
+      // shortcut: assumes the live clock (a call every frame); a one-off fixed time could be skipped here.
+      const now = performance.now();
+      if (map.getZoom() < CAR_ZOOM && now - timeAt < 66) return;
+      timeAt = now;
       currentTrains = trainsAt(net.lines, seconds, weekday, speed).filter((t) => !hiddenLines.has(t.line.id));
       pruneSpeed(speed);
       paintTrains();
@@ -921,7 +942,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
     core() {
       mode = 'none';
       followId = null;
-      map.flyTo({ center: ll(1300, -500), ...CORE, ...tilt(), duration: 1400, essential: true });
+      map.flyTo({ center: ll(1300, -500), ...CORE, ...tilt(), duration: 1400 });
     },
     focusStation(id) {
       followId = null;
@@ -1065,7 +1086,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       if (!at) return;
       mode = 'none';
       followId = null;
-      map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 15.5), duration: 1200, essential: true });
+      map.flyTo({ center: at, zoom: Math.max(map.getZoom(), 15.5), duration: 1200 });
     },
     showMe(lng, lat) {
       meMarker.setLngLat([lng, lat]).addTo(map);
@@ -1074,7 +1095,7 @@ export function createEngine(host: HTMLElement, net: Network, opts: EngineOption
       person.position.set(x, 0, z);
       mode = 'none';
       followId = null;
-      map.flyTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 15), duration: 1200, essential: true });
+      map.flyTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), 15), duration: 1200 });
     },
     dispose() {
       cancelAnimationFrame(raf);

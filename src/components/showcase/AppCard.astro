@@ -1,0 +1,65 @@
+---
+import type { ShowcaseApp } from "../../data/showcase-apps";
+
+interface Props {
+  app: ShowcaseApp;
+  /** h2 on /showcase, h3 inside a home section. */
+  heading?: "h2" | "h3";
+  /** Home grid: the featured app takes one cell like the rest (no full-row span). */
+  compact?: boolean;
+}
+const { app, heading: Heading = "h2", compact = false } = Astro.props;
+const wide = app.featured && !compact;
+---
+
+<a
+  href={app.href}
+  class:list={[
+    "frame group block",
+    app.featured && "bg-sky-500/5 ring-sky-500/20 dark:bg-sky-400/5 dark:ring-sky-400/20",
+    wide && "sm:col-span-2 lg:col-span-3",
+  ]}
+  data-app-card
+  hidden={!!app.gate}
+  data-gate={app.gate}
+>
+  <div
+    class:list={[
+      "frame-inner h-full transition-colors group-hover:bg-gray-50 dark:group-hover:bg-white/5",
+      wide ? "p-6 sm:p-8" : "p-6",
+    ]}
+  >
+    {app.featured && (
+      <p class="mb-2 font-mono text-[11px]/5 font-medium tracking-widest text-sky-600 uppercase dark:text-sky-400">
+        Utama
+      </p>
+    )}
+    <Heading
+      class:list={[
+        "font-medium tracking-tight text-gray-950 dark:text-white",
+        wide ? "text-2xl sm:text-3xl" : "text-xl",
+      ]}
+    >
+      {app.title}
+      <span
+        class="ml-1 inline-block text-sky-500 transition-transform group-hover:translate-x-0.5"
+        aria-hidden="true"
+      >
+        →
+      </span>
+    </Heading>
+    <p
+      class:list={[
+        "mt-2 text-gray-600 dark:text-gray-400",
+        wide ? "max-w-3xl text-base/7" : "text-sm/6",
+      ]}
+    >
+      {app.description}
+    </p>
+    <div class="mt-4 flex flex-wrap gap-1.5">
+      {app.tags.map((tag) => (
+        <span class="tag">{tag}</span>
+      ))}
+    </div>
+  </div>
+</a>
