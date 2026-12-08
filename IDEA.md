@@ -1,55 +1,13 @@
-# Ideas - Showcase apps
+# Ideas - not built yet
 
-Small public apps for `/showcase`, same pattern as the ones already live (Waktu Solat,
-Harga Minyak, Kadar Tukaran, Kiraan Detik): official Malaysian data first, a fallback
-chain through `src/lib/fallback.ts`, useful to people in Malaysia, cheap to run. Each
-app gets its own top-level route and one entry in the `apps` array
-(`src/pages/showcase.astro`). See CLAUDE.md -> Showcase.
+New features only. Follow-ups to a built feature live in its doc's "Next" section (`docs/features/<feature>.md`);
+unfinished work and owner tasks in `TODO.md`. When an idea is built, delete it here and write its feature doc.
 
-Data sources below were checked on 2026-10-11; ideas 14-19 checked on 2026-10-14. Done and removed: IPU (`/ipu`), Widget Waktu Solat (`/waktu-solat/embed`), Kompas Kiblat
-(`/kiblat`), Mod Ramadan (Paparan Masjid), Amaran Cuaca, Gempa Bumi, Tarikh Hijri, OPR, cuaca on
-Paparan Masjid, Graf Harga Minyak, garisan kiblat pada peta, Widget IPU. Nombor Kecemasan (`/kecemasan`), Jadual Imsakiah (`/waktu-solat/imsakiah`), Pengangkutan Awam (`/pengangkutan-awam`),
-Kalkulator Bil Elektrik (`/kalkulator-bil-elektrik`), Kalkulator Cukai Jalan (`/kalkulator-cukai-jalan`),
-Takwim Persekolahan (`/takwim-sekolah`), Inflasi (`/inflasi`), Derma Darah (`/derma-darah`),
-Cuti Umum (`/cuti-umum`) - all 2026-10-14; Masjid & Surau (`/waktu-solat/masjid`, SISMIM list +
-OSM "terdekat") 2026-10-21; Salasilah Rasulullah (`/salasilah-rasulullah`, static classical-sirah
-tree) 2026-10-29; see CLAUDE.md -> Showcase. Ideas 20-23 checked on 2026-10-21 (OpenDOSM,
-data.moh.gov.my and the BNM API - see `OPEN-API.md` §1A and §4).
-Next recommended: **20** (smallest, high safety value), then **24**, then **2**. Idea 24 checked
-2026-10-21.
+New Showcase apps follow `docs/features/showcase.md`: official Malaysian data first, a fallback chain through
+`src/lib/fallback.ts`, useful to people in Malaysia, cheap to run. Data sources were checked on the dates given;
+re-check before building. API research: `OPEN-API.md`.
 
-Nombor Kecemasan follow-ups: verify and add Talian HEAL 15555 (KKM), MCMC aduan, more highway
-operators (KL-Karak/LPT1, LDP, SPRINT, DUKE, WCE, LEKAS…) - official sources only; see the
-header comment in `src/data/kecemasan.ts`.
-
-Pengangkutan Awam follow-ups (2026-12-07; see CLAUDE.md -> Pengangkutan Awam):
-1. **Shareable journeys** - planner stations in the URL (`?dari=KJ24&ke=AG18`, like `?stesen=`), so
-   "Kongsi" shares the trip and the link draws it. Small; CLAUDE.md wants app state in the URL.
-2. **Recent journeys** - last 3-5 planned trips on the device (localStorage), one-tap chips in the
-   planner. Small; pairs with 1.
-3. **Hentian bas terdekat** - like Stesen terdekat for bus stops. Needs one all-stops index per feed
-   from `shapes.py` (stops are per route today). Medium.
-4. **Cuti umum timetable** - on a public holiday (`src/data/cuti-umum.ts`) use the Sunday service for
-   station times, journey time and last train, labelled "jadual hari Ahad (cuti umum)" - GTFS has no
-   holiday rule, so it is an assumption, not a fact.
-5. **Expiry note in the planner** - the station card says "tamat tempoh" past the feed's `until`;
-   the planner's journey time / last-train line do not. A few lines.
-6. **Real-phone test** - sheet drag/flick, follow + auto-rotate, Stesen terdekat and the planner
-   were only tested in an emulated 375x812 view.
-- Not recommended: **fares** (the rail GTFS has no fare files - a hand-copied station-to-station
-  table to keep current) and a **faster bus <-> rail switch** (~70 ms React remount, not noticeable).
-
-## 2. Harga Emas Kijang Emas - `/harga-emas`
-
-**Built 2026-12-08** (see CLAUDE.md -> Showcase).
-
-- **Data:** Bank Negara Malaysia open API, verified:
-  `https://api.bnm.gov.my/public/kijang-emas` (header `Accept: application/vnd.BNM.API.v1+json`)
-  → 1 oz buy RM 17,301 / sell RM 18,001, ½ oz, ¼ oz (2026-10-09).
-- **Why:** official buy/sell prices; also the input #6 (zakat) needs.
-- **Scope:** today's prices per size, price per gram, change from the previous day.
-- **Fallback:** stored copy (no other official Kijang Emas source).
-- **Effort:** small.
+Next recommended: **20** (smallest, high safety value), then **21**, then **25**.
 
 ## 20. Semak Produk NPRA (kosmetik/ubat dibatalkan) - `/semak-produk`
 
@@ -78,82 +36,6 @@ Pengangkutan Awam follow-ups (2026-12-07; see CLAUDE.md -> Pengangkutan Awam):
 - **Caution:** never say "selamat"; read the APIKijang terms and rate limits before building.
 - **Effort:** small.
 
-## 22. Base Rate bank - on `/kadar-tukaran` (OPR section)
-
-- **Data:** `https://api.bnm.gov.my/public/base-rate` (verified 2026-10-21): Base Rate, BLR and
-  indicative effective lending rate per bank.
-- **Scope:** one table under the OPR, sorted by bank; same source/stale labelling.
-- **Effort:** tiny.
-
-## 23. Derma Organ - on `/derma-darah`
-
-- **Data:** data.moh.gov.my `organ_pledges` (API, daily; 71 pledges on 2026-10-20) and
-  `organ_pledges_state`.
-- **Scope:** a small "Ikrar derma organ" card + 30-day trend under the blood donations, link to NTRC's pledge page.
-- **Effort:** small. Low priority - fewer people look for it.
-
-## 24. Cari Taska Berdaftar (JKM) - `/taska`
-
-**Built 2026-12-07:** list by state/district + name search, live from JKM a page at a time (`/taska`, see CLAUDE.md).
-Still open below: "Taska terdekat" on a map (needs the crawl or the KPWKM data request).
-
-Checked 2026-10-21 (idea from a friend: taska / tadika / rumah pengasuh).
-
-- **Data:** JKM's public register at `https://www.jkm.gov.my/main/taska` - the link malaysia.gov.my gives
-  parents as "Senarai TASKA Berdaftar JKM". **3,658 taska** (Selangor 1,061). HTML, 10 a page
-  (`?search_state=<1-16>&search_district=&search_name=&frontendpage=taska&page=N`; `per-page` is ignored).
-  Each entry: name, **No. Pendaftaran** (e.g. `W/TI-018/2023`), **Tarikh Tempoh** (validity, e.g.
-  27.06.2023 - 26.06.2028), category (Institusi / Tempat Kerja / Harian / Komuniti…), address, phone,
-  fax, email, and a **GPS link** (`maps.google.com/?q=lat,lng`) - coordinates on ~88% of a 48-entry sample.
-  `robots.txt` OK. No open licence stated (same position as SISMIM).
-- **Why:** taska deaths and unregistered taska are in the news; Akta 308 makes registration
-  compulsory, and parents are told to "semak di portal JKM" - a page that is 366 pages of cards with no map.
-- **Scope:** "Taska berdaftar terdekat" on a `PointsMap` + list by state/district; each taska shows name,
-  registration number, validity (**"Tempoh tamat"** badge when the end date has passed - the sample had
-  one that ended Aug 2024 and is still listed), category, address, "Arah" link, link to JKM. Name search
-  ("adakah taska ni berdaftar?"). Talian Kasih **15999** for reporting unregistered taska.
-- **How:** a generator (`scripts/taska/jkm.ts`, Bun) walks the 366 pages politely (1 request / 2 s,
-  ~12 min, monthly) -> the parsed list. Keep it **server-side** (lib + JSON endpoint that returns the
-  nearest 20 for a rounded location, or one state) rather than a public 3,658-row file: the register has no
-  open licence, so don't republish it wholesale (same reasoning as SISMIM). Fallback: stored copy.
-- **PDPA:** never show phone/email/fax - many operators are individuals. Name, registration number,
-  validity, address and the pin are what the public register exists for.
-- **Also send a data request** (§7 of `OPEN-API.md`): agency **KPWKM**, title "Senarai TASKA Berdaftar
-  (JKM) dengan koordinat", fields as above minus personal contacts, purpose Product Development. A
-  licensed file would replace the crawl.
-- **Effort:** medium (generator + parser check + map page).
-
-**Left out of this idea, and why:**
-
-- **Rumah pengasuh / pengasuh berdaftar** - JKM publishes no list (`/main/pengasuh` is an empty page;
-  only per-state *counts* exist in the archive, last 2017-2020). They are individuals caring for children
-  in their own homes - a public map of them would be a safety problem even if the data existed. Don't build.
-- **Tadika** - no national list. KPM (Bahagian Pendidikan Swasta) registers private tadika but publishes
-  no directory; malaysia.gov.my gives no tadika checker. Partial and stale only: KEMAS TABIKA PDFs per
-  state (2020 folder), KEMAS TASKA PDFs (2020, now 523), JPNIN Tabika Perpaduan PDF (404), archive
-  "Senarai Tadika Islam di Malaysia" (JAKIM, ~900 rows, 2021, CC BY, has phone numbers). Revisit only if
-  KPM publishes a list or a data request (agency **KPM**) is fulfilled.
-- **KEMAS / Perpaduan taska** - not in JKM's register (separate agencies); their lists are the stale PDFs
-  above. The page must say "senarai JKM sahaja".
-
-## 6. Kalkulator Zakat - `/kalkulator-zakat`
-
-**Built 2026-12-08 for Wilayah Persekutuan savings only** (PPZ-MAIWP nisab). Zakat emas (WP) added the same day. Next: other states, each from its own zakat authority.
-
-- **Data:** gold price from #2 (Kijang Emas) for nisab.
-- **Why:** searched often.
-- **Effort:** medium.
-- **Caution:** nisab and calculation methods differ per state zakat authority. Must follow
-  each state's official source - a wrong number here is a religious matter, not a typo.
-  Build #2 first.
-
-## 13. Kalkulator Gaji - PCB dan KWSP - `/kalkulator-gaji`
-
-Full plan with official sources, formulas and test cases: `docs/plans/kalkulator-gaji-pcb-kwsp.md`.
-Live with KWSP only (2026-10-14). PCB lib built and checked against the LHDN 2026 spec
-(`src/lib/pcb.ts`), not on the page yet. Still needed: 10-15 cases from LHDN's official PCB
-calculator (for the check), and how Part F rounding is split.
-
 ## 17. Zakat Fitrah (setiap negeri) - `/kalkulator-zakat-fitrah`
 
 **Ditangguh hingga Januari 2027** (diputuskan 2026-10-14): kadar 1448H diumumkan setiap negeri menjelang
@@ -166,10 +48,52 @@ negeri mula mengumumkan; negeri yang belum umum = "belum diumumkan", tiada angka
 - **Scope:** state → this year's rate, who must pay, the deadline (before Aidilfitri prayer), link to the
   state's official payment portal.
 - **Fallback:** none - static table, dated per entry like `kecemasan`.
-- **Caution:** religious matter - official state sources only, never blogs/mirrors; ship with or after #6.
+- **Caution:** religious matter - official state sources only, never blogs/mirrors; add it to `/kalkulator-zakat` (`docs/features/kalkulator-zakat.md`) or its own route.
 - **Effort:** small-medium (data entry per state).
 
-## From the full `src/` scan (2026-12-08)
+## 25. Tanya AI tentang portfolio - `/tanya`
+
+Owner's idea, 2026-12-08: visitors chat with our AI about the portfolio only (for now), starting from preset
+questions; standard, professional chat UI/UX.
+
+- **Why:** a recruiter or client gets "what has he built with React?" answered in one line, with links,
+  instead of reading every page.
+- **Context (portfolio only):** the backend builds it from **public** data only: projects (confidential ones
+  never name the client, same rule as `useAiField`), experiences, tech stack, published blog titles +
+  excerpts, the public profile. Never family, admin, user or contact data. Off-topic questions get a polite
+  "I can only answer about Hafiz's work" + a link to `/contact`. Replies in the visitor's language (BM / EN).
+- **Preset questions** (chips in the empty state, 4-6): e.g. "Projek apa yang pernah dibina?", "Tech stack
+  utama?", "Pengalaman kerja?", "Boleh diupah untuk projek freelance?" (-> `/contact`). Owner-editable later
+  if wanted; hard-coded first.
+- **UI/UX (standard chat):** own page `/tanya` (no floating widget on every page: it would load chat JS
+  everywhere and sit on the phone tab bar), linked from the home hero, `/projects` and the command palette.
+  - Greeting and preset chips when empty; soft user bubble, plain AI text (like the admin chat).
+  - A streamed reply with a Stop button. Use streaming only if the backend route can send it; otherwise show
+    a thinking row.
+  - Copy on each answer. Answers link to `/projects/<slug>` etc.
+  - "Jawapan AI boleh silap" under the composer. Error, retry and "limit reached" states.
+  - Enter sends, Shift+Enter adds a new line. Replies are announced with `aria-live="polite"`.
+  - Phones: full height, the composer above the tab bar and the keyboard (safe areas).
+- **Reuse:** the admin AI chat pieces (`ChatComposer`, `ChatMessageRow` / `ThinkingRow`, `ChatMarkdown` on
+  `lib/chat-markdown.ts` - DOM only, same-site links only), restyled to the public palette (gray/sky,
+  `.btn-pill-*`); `createTurnstile` (action `ask`).
+- **Backend (hono-workers):** a public `POST` route, and a new AI use case (`public_chat`) in `AI_ROUTES` so
+  the model is picked in `/admin/ai`. No tools.
+  - **Owner switch:** a `FEATURES` entry, so it can be turned off in `/admin/showcase-modules`.
+  - **Limits:** Turnstile on the first message; per-IP and global daily caps in D1 (no KV); max message length;
+    only the last ~6 turns sent.
+  - **Storage:** no server-side history for visitors (privacy, cost). Chats live in `sessionStorage` only.
+- **Risk:** a public LLM endpoint is a cost/abuse target - the switch, caps and Turnstile are not optional.
+  Prompt injection can't reach private data or tools (there are none, and the context is public), so the
+  worst case is off-topic text.
+- **Effort:** medium (backend route + caps + context builder; frontend page reusing the chat parts).
+
+## PATI enforcement hotspot map
+
+Idea, not started: full spec in `docs/idea/PATI_Enforcement_Heatmap_Agent_Spec.md` (owner decides its two open
+questions in §0 before any data is collected).
+
+## Site-wide
 
 - **Source health for the owner** - the stored copy (`withFallback`) hides outages: a page quietly says
   "data simpanan" and nobody notices for days. One admin card (System page) that calls each Showcase lib once
@@ -178,10 +102,10 @@ negeri mula mengumumkan; negeri yang belum umum = "belum diumumkan", tiada angka
 - **Last good copy for blog/projects** - `public-content.ts` drops to the curated static list when the API is
   down, so new posts/projects vanish during an outage. Keeping a stale copy (same idea as `withFallback`) would
   keep the real list. Small; keep the curated list as the last resort.
-- **"Tambah ke kalendar" (.ics) for Cuti Umum and Takwim Sekolah** - prerendered static files like the
-  Kecemasan vCards (`getStaticPaths`, `/cuti-umum/<negeri>-<tahun>.ics`), no Worker request per download. Data
-  is already in `src/data/cuti-umum.ts` / `takwim-sekolah.ts`; tentative (`*`) days labelled in the event title.
-  Small. (Listed as a one-liner in TODO.md; this is the shape.)
+- **Favourites on `/showcase`** - pin the apps a visitor uses (localStorage), shown first. Small.
+- **Tooltips on the SVG charts** (`LineChart`) - value + date on hover/tap. Small.
+- **One "Lokasi saya" component** - IPU, Masjid, Kiblat and the transit map each take a reading their own way
+  (`locateOnce` underneath); one button + state would keep the wording and errors the same. Small.
 
 ## Considered, not recommended
 

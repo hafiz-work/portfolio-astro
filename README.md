@@ -30,13 +30,15 @@ npm run preview   # serve the build locally
 npm run deploy    # wrangler deploy --minify (Cloudflare Workers)
 ```
 
-There is no test runner. Each area has a self-check script run with Bun, e.g. `bun scripts/check-sanitize.ts`, `bun scripts/check-rail-route.ts`; the full list is in `CLAUDE.md`.
+There is no test runner. Each area has a self-check script run with Bun, e.g. `bun scripts/check-sanitize.ts`, `bun scripts/check-rail-route.ts`; each feature doc lists its own.
 
 Generated data (brand assets, KWSP tables, transit shapes, masjid/cuaca lists) comes from the scripts in `scripts/` and is never edited by hand.
 
 ## Docs
 
-- `CLAUDE.md` - architecture, conventions, every Showcase app and its data sources. Start here.
+- `CLAUDE.md` - architecture, conventions, shared code, rules. Start here.
+- `docs/features/` - one file per feature (each Showcase app, blog, account, family, admin, AI…): files, data
+  sources, behaviour, rules, checks and what is next. Index: `docs/features/README.md`.
 - `STYLE.md` - the design system (palette, type, layout rules).
-- `TODO.md` - open work. `VULNERABLE.md` - security notes.
-- `docs/` - specs, plans, the family-module brain, and copies of official source documents.
+- `TODO.md` - open work and owner tasks. `IDEA.md` - features not built yet. `VULNERABLE.md` - security notes.
+- `OPEN-API.md` - research on Malaysian open-data APIs. `docs/sources/` - copies of official source documents.
