@@ -82,7 +82,7 @@ export function trainsAt(
       ] as [ServiceKey, number][]) {
         const svc: Service | undefined = dir.services[svcKey];
         if (!svc) continue;
-        collect(line, dir, di, svc, svcKey, seconds + offset, offset, speed, out, pos);
+        collect(line, dir, di, svc, svcKey, seconds + offset, speed, out, pos);
       }
     }
   }
@@ -96,7 +96,6 @@ function collect(
   svc: Service,
   svcKey: ServiceKey,
   t: number,
-  offset: number,
   speed: Map<string, SpeedEntry>,
   out: Train[],
   pos: { x: number; y: number; z: number },

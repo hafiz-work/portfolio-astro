@@ -12,6 +12,7 @@ import React, {
   useState,
   type ReactNode,
 } from "react";
+import { geoErrorText, locateOnce } from "../../lib/geo";
 import { focusOnContainer } from "@/lib/map-focus";
 import * as MapLibreGL from "maplibre-gl";
 import type { PopupOptions, MarkerOptions } from "maplibre-gl";
@@ -853,6 +854,7 @@ function MapControls({
   const { map } = useMap();
   const t = MAP_LABELS[lang];
   const [waitingForLocation, setWaitingForLocation] = useState(false);
+  const [locateError, setLocateError] = useState("");
 
   const handleZoomIn = useCallback(() => {
     map?.zoomTo(map.getZoom() + 1, { duration: 300 });
@@ -867,28 +869,16 @@ function MapControls({
   }, [map]);
 
   const handleLocate = useCallback(() => {
+    if (!("geolocation" in navigator)) return setLocateError(geoErrorText(null));
     setWaitingForLocation(true);
-    if ("geolocation" in navigator) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const coords = {
-            longitude: pos.coords.longitude,
-            latitude: pos.coords.latitude,
-          };
-          map?.flyTo({
-            center: [coords.longitude, coords.latitude],
-            zoom: 14,
-            duration: 1500,
-          });
-          onLocate?.(coords);
-          setWaitingForLocation(false);
-        },
-        (error) => {
-          console.error("Error getting location:", error);
-          setWaitingForLocation(false);
-        }
-      );
-    }
+    setLocateError("");
+    locateOnce()
+      .then(({ longitude, latitude }) => {
+        map?.flyTo({ center: [longitude, latitude], zoom: 14, duration: 1500 });
+        onLocate?.({ longitude, latitude });
+      })
+      .catch((err) => setLocateError(geoErrorText(err)))
+      .finally(() => setWaitingForLocation(false));
   }, [map, onLocate]);
 
   const handleFullscreen = useCallback(() => {
@@ -938,6 +928,11 @@ function MapControls({
             )}
           </ControlButton>
         </ControlGroup>
+      )}
+      {locateError && (
+        <p role="status" className="max-w-40 rounded-md bg-white/95 px-2 py-1 text-xs text-gray-700 shadow-sm dark:bg-gray-900/95 dark:text-gray-200">
+          {locateError}
+        </p>
       )}
       {showFullscreen && (
         <ControlGroup>

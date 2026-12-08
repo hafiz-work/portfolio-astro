@@ -6,6 +6,7 @@ import GridFillers from "../components/ui/GridFillers.astro";
 import TechHeading from "../components/layout/TechHeading.astro";
 import PublicLayout from "../layouts/PublicLayout.astro";
 import { isoToDmy, todayMY } from "../lib/date-my";
+import { directionsUrl } from "../lib/geo";
 import { getSenarai, JKM, NEGERI, PER_PAGE } from "../lib/taska";
 export const prerender = false;
 
@@ -36,8 +37,8 @@ const href = (p: number) => {
   return `/taska?${q}`;
 };
 const arah = (t: { lat?: number; lng?: number; name: string; address: string }) =>
-  t.lat != null
-    ? `https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}`
+  t.lat != null && t.lng != null
+    ? directionsUrl(t.lat, t.lng)
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${t.name}, ${t.address}`)}`;
 const place = daerah ? `${daerah}, ${negeri.name}` : negeri.name;
 ---

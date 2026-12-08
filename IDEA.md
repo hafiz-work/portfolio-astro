@@ -41,6 +41,8 @@ Pengangkutan Awam follow-ups (2026-12-07; see CLAUDE.md -> Pengangkutan Awam):
 
 ## 2. Harga Emas Kijang Emas - `/harga-emas`
 
+**Built 2026-12-08** (see CLAUDE.md -> Showcase).
+
 - **Data:** Bank Negara Malaysia open API, verified:
   `https://api.bnm.gov.my/public/kijang-emas` (header `Accept: application/vnd.BNM.API.v1+json`)
   → 1 oz buy RM 17,301 / sell RM 18,001, ½ oz, ¼ oz (2026-10-09).
@@ -136,6 +138,8 @@ Checked 2026-10-21 (idea from a friend: taska / tadika / rumah pengasuh).
 
 ## 6. Kalkulator Zakat - `/kalkulator-zakat`
 
+**Built 2026-12-08 for Wilayah Persekutuan savings only** (PPZ-MAIWP nisab). Zakat emas (WP) added the same day. Next: other states, each from its own zakat authority.
+
 - **Data:** gold price from #2 (Kijang Emas) for nisab.
 - **Why:** searched often.
 - **Effort:** medium.
@@ -164,6 +168,20 @@ negeri mula mengumumkan; negeri yang belum umum = "belum diumumkan", tiada angka
 - **Fallback:** none - static table, dated per entry like `kecemasan`.
 - **Caution:** religious matter - official state sources only, never blogs/mirrors; ship with or after #6.
 - **Effort:** small-medium (data entry per state).
+
+## From the full `src/` scan (2026-12-08)
+
+- **Source health for the owner** - the stored copy (`withFallback`) hides outages: a page quietly says
+  "data simpanan" and nobody notices for days. One admin card (System page) that calls each Showcase lib once
+  and lists the plan that answered and whether it is the stored copy. Caveat: the Cache API is per colo, so it
+  shows the owner's colo only. Small.
+- **Last good copy for blog/projects** - `public-content.ts` drops to the curated static list when the API is
+  down, so new posts/projects vanish during an outage. Keeping a stale copy (same idea as `withFallback`) would
+  keep the real list. Small; keep the curated list as the last resort.
+- **"Tambah ke kalendar" (.ics) for Cuti Umum and Takwim Sekolah** - prerendered static files like the
+  Kecemasan vCards (`getStaticPaths`, `/cuti-umum/<negeri>-<tahun>.ics`), no Worker request per download. Data
+  is already in `src/data/cuti-umum.ts` / `takwim-sekolah.ts`; tentative (`*`) days labelled in the event title.
+  Small. (Listed as a one-liner in TODO.md; this is the shape.)
 
 ## Considered, not recommended
 

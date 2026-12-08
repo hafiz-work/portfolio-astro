@@ -1,6 +1,8 @@
 (function () {
   function applyTheme() {
-    const stored = localStorage.getItem("theme");
+    // localStorage throws when the browser blocks site data: treat that as "nothing stored".
+    let stored = null;
+    try { stored = localStorage.getItem("theme"); } catch { }
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     if (stored === "dark" || (!stored && prefersDark)) {
       document.documentElement.classList.add("dark");
@@ -18,7 +20,8 @@
     document.documentElement.dataset.adminSidebar = "closed";
     return;
   }
-  const storedState = localStorage.getItem("admin-sidebar-state");
+  let storedState = null;
+  try { storedState = localStorage.getItem("admin-sidebar-state"); } catch { }
   if (storedState === "open" || storedState === "closed" || storedState === "minimized") {
     document.documentElement.dataset.adminSidebar = storedState;
   } else {

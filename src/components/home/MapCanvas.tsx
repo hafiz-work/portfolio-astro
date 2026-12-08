@@ -16,6 +16,7 @@ import klBoundary from "./kl-boundary.json";
 import { KL_CENTER } from "@/lib/constants";
 
 const kualaLumpurPolygon = klBoundary as unknown as Polygon;
+const HOME_MAP_KEY = "home-map";
 
 type MapMarkerData = {
   id: number;
@@ -109,8 +110,23 @@ const MapCanvas = ({
   const [markersState, setMarkersState] = useState<MapMarkerData[]>(markers);
   const markersRef = useRef<MapMarkerData[]>(markers);
   const [centerState, setCenterState] = useState<[number, number]>(center);
-  const [is3D, setIs3D] = useState(false);
-  const [showBoundary, setShowBoundary] = useState(true);
+  // 3D and the KL outline stay as last left (client:only, so localStorage is there).
+  const [saved] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(HOME_MAP_KEY) ?? "{}") as { is3D?: unknown; boundary?: unknown };
+    } catch {
+      return {};
+    }
+  });
+  const [is3D, setIs3D] = useState(saved.is3D === true);
+  const [showBoundary, setShowBoundary] = useState(saved.boundary !== false);
+  useEffect(() => {
+    try {
+      localStorage.setItem(HOME_MAP_KEY, JSON.stringify({ is3D, boundary: showBoundary }));
+    } catch {
+      // storage blocked: defaults next time
+    }
+  }, [is3D, showBoundary]);
   const { resolvedTheme, preference, cycle } = useMapTheme();
 
   const updateMarkers = (nextMarkers: MapMarkerData[]) => {
@@ -131,8 +147,10 @@ const MapCanvas = ({
     }
   };
 
+  const [loaded, setLoaded] = useState(false);
   const handleMapLoad = () => {
     isMapLoadedRef.current = true;
+    setLoaded(true);
     if (pendingFlyRef.current && mapRef.current) {
       mapRef.current.flyTo({
         ...pendingFlyRef.current,
@@ -221,7 +239,7 @@ const MapCanvas = ({
   // after a theme switch, which loads a fresh style.
   useEffect(() => {
     const map = mapRef.current;
-    if (!map) return;
+    if (!map || !loaded) return;
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const apply = () => {
@@ -230,7 +248,8 @@ const MapCanvas = ({
     };
 
     apply();
-    map.easeTo({
+    // Skip when already there: on load this would cancel a pending flyTo for nothing.
+    if (map.getPitch() !== (is3D ? PITCH_3D : 0)) map.easeTo({
       ...(is3D
         ? { pitch: PITCH_3D, zoom: Math.max(map.getZoom(), MIN_ZOOM_3D) }
         : { pitch: 0 }),
@@ -240,7 +259,7 @@ const MapCanvas = ({
     return () => {
       map.off("styledata", apply);
     };
-  }, [is3D, resolvedTheme]);
+  }, [is3D, resolvedTheme, loaded]);
 
   return (
     <div className="h-full w-full relative">

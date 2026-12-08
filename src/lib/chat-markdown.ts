@@ -1,6 +1,9 @@
 // Light markdown for AI chat bubbles (copied from nubisport-astro src/lib/chat-markdown.ts): the model's text never
 // goes into innerHTML - only elements this file builds; no images, raw HTML or attributes from the model, and links
 // only to a same-site path ("/admin/...").
+/** A same-site path. Browsers read a backslash as "/", so "/\evil.example" is another host, like "//evil.example". */
+export const isSitePath = (href: string) => /^\/(?![/\\])/.test(href);
+
 const INLINE = /\[([^\]]+)\]\((\/[^)\s]+)\)|(\*\*[^*]+\*\*|__[^_]+__|\*[^*]+\*|_[^_]+_|`[^`]+`)/g;
 
 function inline(el: HTMLElement, text: string) {
@@ -11,7 +14,7 @@ function inline(el: HTMLElement, text: string) {
         if (at > last) el.append(document.createTextNode(text.slice(last, at)));
         const href = match[2];
         if (match[1] && href) {
-            if (href.startsWith("/") && !href.startsWith("//")) {
+            if (isSitePath(href)) {
                 const a = document.createElement("a");
                 a.href = href;
                 a.textContent = match[1];

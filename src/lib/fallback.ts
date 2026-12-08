@@ -27,14 +27,17 @@ const keyFor = (key: string, kind: "fresh" | "stale") =>
 
 const cacheStore = () => (globalThis.caches as unknown as { default?: Cache } | undefined)?.default;
 
-async function read<T>(cache: Cache | undefined, req: Request): Promise<{ data: T; source: string } | null> {
+async function read<T>(cache: Cache | undefined, req: Request): Promise<{ data: T; source: string; stale?: boolean } | null> {
   try {
     const hit = await cache?.match(req);
-    return hit ? ((await hit.json()) as { data: T; source: string }) : null;
+    return hit ? ((await hit.json()) as { data: T; source: string; stale?: boolean }) : null;
   } catch {
     return null;
   }
 }
+
+/** While every plan is down, the stored copy is re-served this long before the plans are tried again. */
+const OUTAGE_S = 60;
 
 export async function withFallback<T>(
   key: string,
@@ -42,19 +45,19 @@ export async function withFallback<T>(
   { freshS, staleS }: { freshS: number; staleS: number },
 ): Promise<Fetched<T> | null> {
   const cache = cacheStore();
+  const put = (kind: "fresh" | "stale", body: object, maxAge: number) =>
+    cache?.put(keyFor(key, kind), new Response(JSON.stringify(body), {
+      headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${maxAge}` },
+    }));
   const fresh = await read<T>(cache, keyFor(key, "fresh"));
-  if (fresh) return { ...fresh, stale: false };
+  if (fresh) return { stale: false, ...fresh };
 
   for (const source of sources) {
     try {
       const data = await source.load();
       if (data == null) continue;
-      const body = JSON.stringify({ data, source: source.name });
-      const put = (kind: "fresh" | "stale", maxAge: number) =>
-        cache?.put(keyFor(key, kind), new Response(body, {
-          headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${maxAge}` },
-        }));
-      await Promise.all([put("fresh", freshS), put("stale", staleS)]).catch(() => {});
+      const body = { data, source: source.name };
+      await Promise.all([put("fresh", body, freshS), put("stale", body, staleS)]).catch(() => {});
       return { data, source: source.name, stale: false };
     } catch {
       // next plan
@@ -62,7 +65,10 @@ export async function withFallback<T>(
   }
 
   const old = await read<T>(cache, keyFor(key, "stale"));
-  return old ? { ...old, stale: true } : null;
+  if (!old) return null;
+  // Without this, every visit during an outage waits for every plan to time out again.
+  await put("fresh", { ...old, stale: true }, Math.min(freshS, OUTAGE_S))?.catch(() => {});
+  return { ...old, stale: true };
 }
 
 /** GET JSON with a timeout; null on any non-2xx (so withFallback moves on). */

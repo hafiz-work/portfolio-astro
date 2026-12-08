@@ -18,9 +18,15 @@ export class ApiError extends Error {
     }
 }
 
+/**
+ * One refresh at a time for the whole page, shared by all 20 services (and tryRefresh): the refresh
+ * token rotates, so a second refresh in parallel sends the token the first one just replaced, fails,
+ * and signs the user out. Every service uses the same API_BASE_URL, so one promise is enough.
+ */
+let refreshing: Promise<boolean> | null = null;
+
 export class ApiClient {
     protected baseUrl: string;
-    private refreshTokenPromise: Promise<boolean> | null = null;
 
     constructor(baseUrl: string) {
         // FORCE ABSOLUTE URL: Ensure baseUrl starts with http/https
@@ -42,7 +48,14 @@ export class ApiClient {
         }
     }
 
-    protected async refreshAccessToken(): Promise<boolean> {
+    protected refreshAccessToken(): Promise<boolean> {
+        refreshing ??= this.refreshOnce().finally(() => {
+            refreshing = null;
+        });
+        return refreshing;
+    }
+
+    private async refreshOnce(): Promise<boolean> {
         try {
             const response = await fetch(`${this.baseUrl}/auth/refresh`, {
                 method: 'POST',
@@ -82,13 +95,7 @@ export class ApiClient {
             });
 
             if (response.status === 401 && !retried && !endpoint.includes('/auth/login') && !endpoint.includes('/auth/refresh')) {
-                if (!this.refreshTokenPromise) {
-                    this.refreshTokenPromise = this.refreshAccessToken().finally(() => {
-                        this.refreshTokenPromise = null;
-                    });
-                }
-
-                const refreshed = await this.refreshTokenPromise;
+                const refreshed = await this.refreshAccessToken();
                 if (refreshed) {
                     return this.request<T>(endpoint, options, true);
                 }
