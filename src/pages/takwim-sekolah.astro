@@ -71,7 +71,13 @@ const perayaan = kal.perayaan
     </div>
 
     <div class="line-y mt-10">
-      <form method="get" class="mx-2 flex flex-wrap items-center gap-3">
+      <form
+        method="get"
+        class="mx-2 flex flex-wrap items-center gap-3"
+        data-remember="takwim-sekolah-negeri"
+        data-param="negeri"
+        data-value={negeri}
+      >
         <label for="negeri" class="text-sm/6 font-medium">
           Negeri
         </label>
@@ -255,3 +261,7 @@ const perayaan = kal.perayaan
     <div class="mb-16 sm:mb-46"></div>
   </div>
 </PublicLayout>
+
+<script>
+  import "../lib/remember-param";
+</script>

@@ -41,6 +41,8 @@ Pengangkutan Awam follow-ups (2026-12-07; see CLAUDE.md -> Pengangkutan Awam):
 
 ## 2. Harga Emas Kijang Emas - `/harga-emas`
 
+**Built 2026-12-08** (see CLAUDE.md -> Showcase).
+
 - **Data:** Bank Negara Malaysia open API, verified:
   `https://api.bnm.gov.my/public/kijang-emas` (header `Accept: application/vnd.BNM.API.v1+json`)
   → 1 oz buy RM 17,301 / sell RM 18,001, ½ oz, ¼ oz (2026-10-09).

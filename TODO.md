@@ -32,7 +32,6 @@ Fail ni senarai **kerja yang belum siap** sahaja - item siap dibuang (butiran da
 
 - [ ] **[P3] Cover blog** dalam kad `/blog` dan/atau hero post (sekarang social card sahaja).
 - [ ] **[P3] Nota privasi "IP download dilog"** - tiada page privasi site; pilih nota footer, page site-level, atau biar.
-- [ ] **[P3] `README.md` masih boilerplate Astro starter** - tulis README sebenar (setup, env, deploy) atau buang.
 
 ## Akaun - profil awam (`/u/{username}`)
 
@@ -43,11 +42,9 @@ Spec `docs/specs/public-user-profile-spec.md` (diluluskan 2026-10-13). Backend s
 
 - [ ] **[P3] Format kod** (pilihan owner): prettier/biome sekali format - ~12 fail petik tunggal + inden 4. Refactor corak kod 2026-10-17 dah siap.
 - [ ] **[P2] Pengangkutan Awam (phone)**: stesen dipilih boleh tertutup bottom sheet 60dvh - map tak offset ke atas.
-- [ ] **[P3] Ingat pilihan**: Ramalan Cuaca (lokasi), Kadar Tukaran (mata wang + jumlah), Cuti Umum / Takwim Sekolah (negeri) - URL + localStorage macam kalkulator (`calc-state.ts`).
 - [ ] **[P3] Idea**: kegemaran di `/showcase`; amaran MET aktif di IPU/Ramalan Cuaca; "Tambah ke kalendar" (`.ics`); tooltip graf SVG; satu komponen "Lokasi saya"; kos isi tangki; Harga Emas, Zakat (`IDEA.md`).
 - [ ] **PCB dalam Kalkulator Gaji** - menunggu kes ujian rasmi LHDN (`docs/plans/kalkulator-gaji-pcb-kwsp.md`).
 
 ## Map & UI
 
-- [ ] **[P3] Simpan pilihan 3D/KL dalam localStorage** (home map; reset bila reload).
 - [ ] **[P3] Terrain/DEM** - sengaja dilangkau; perlukan host pihak ketiga + CSP `connect-src`.

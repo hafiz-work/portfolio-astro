@@ -246,6 +246,11 @@ const session = data?.session
 
 <script>
   import { ringgit } from "../lib/money";
+  import { loadState, pickOption, saveState } from "../lib/calc-state";
+
+  // Amount + currency in the URL and the last ones in localStorage (like the calculators).
+  const KEY = "kadar-tukaran";
+  const NAMES = ["jumlah", "mata"];
 
   const initFx = () => {
     const form = document.getElementById("fx");
@@ -261,7 +266,12 @@ const session = data?.session
     const money = (n: number, code: string) =>
       `${code} ${ringgit(Math.round(n * 100))}`;
 
+    const saved = loadState(KEY, NAMES);
+    if (saved?.jumlah && Number(saved.jumlah) >= 0) amount.value = saved.jumlah;
+    pickOption(currency, saved?.mata);
+
     const update = () => {
+      saveState(KEY, NAMES, { jumlah: amount.value, mata: currency.value });
       const rmPerOne = Number(currency.selectedOptions[0]?.dataset.rm);
       const n = Number(amount.value);
       const code = currency.value;
