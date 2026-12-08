@@ -4,7 +4,7 @@ import PublicLayout from "../../layouts/PublicLayout.astro";
 import { getPublicProfile } from "../../lib/public-content";
 import { isPublicUsername } from "../../lib/username";
 
-// A registered user's opt-in public profile (docs/specs/public-user-profile-spec.md §3.2).
+// A registered user's opt-in public profile (docs/features/account.md).
 // Unknown, private and malformed usernames all render the site 404.
 const raw = Astro.params.username ?? "";
 const username = raw.toLowerCase();

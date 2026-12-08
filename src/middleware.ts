@@ -32,7 +32,7 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
   // producing duplicate URLs; the canonical <link> already points to the apex,
   // this removes the duplicate at the source for SSR HTML. The authoritative
   // fix is a Cloudflare Redirect Rule (www.hafizbahtiar.com/* → apex), which
-  // also covers static assets - see docs/reports/public-portfolio-audit.md.
+  // also covers static assets (owner: Cloudflare dashboard).
   const url = context.url;
   if (url.hostname === "www.hafizbahtiar.com") {
     url.hostname = "hafizbahtiar.com";
