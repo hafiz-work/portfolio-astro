@@ -2,7 +2,7 @@
 // encoded here by hand (offline), plus the Malaysia filter.
 import { expect } from "bun:test";
 import { decodeVehiclePositions } from "../src/lib/gtfs-rt";
-import { inMalaysia } from "../src/lib/pengangkutan-awam";
+import { inMalaysia } from "../src/lib/public-transport";
 
 const varint = (n: number) => {
   const out: number[] = [];

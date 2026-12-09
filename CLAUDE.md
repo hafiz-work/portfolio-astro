@@ -97,11 +97,11 @@ One doc each in `docs/features/` - read it before touching the feature:
 | Projects (CMS, case studies, app policies) | `/projects` | `projects.md` |
 | Blog | `/blog` | `blog.md` |
 | Quotes | `/quotes` | `quotes.md` |
-| Tanya AI (floating portfolio chat bubble) | all public pages | `tanya.md` |
+| Tanya AI (floating portfolio chat bubble) | all public pages | `ask.md` |
 | Account, public profile | `/login`, `/account/*`, `/u/<username>` | `account.md` |
 | Family tree (privacy rules - read first) | `/family` | `family.md` |
 | Admin modules, App Access | `/admin/*` | `admin.md` |
 | AI models, admin AI chat, AI writing help | `/admin/ai` | `ai.md` |
 | Showcase framework (fallback, Disclaimer, sw.js, gates) | `/showcase` | `showcase.md` |
 | Shared UI components and maps | - | `ui-components.md` |
-| Showcase apps | one route each | `<app>.md` (e.g. `pengangkutan-awam.md`, `waktu-solat.md`, `kalkulator-gaji.md`) |
+| Showcase apps | one route each | `<app>.md` (e.g. `public-transport.md`, `prayer-times.md`, `salary-calculator.md`) |

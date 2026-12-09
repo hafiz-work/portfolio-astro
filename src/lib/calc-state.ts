@@ -1,10 +1,10 @@
-// Shared input state for the in-browser calculators (kalkulator-*): the inputs live in the
+// Shared input state for the in-browser calculators (*-calculator): the inputs live in the
 // query string (so a shared link opens the same sum) and the last ones in localStorage.
 // Values are untrusted - each page validates them before filling its form.
 
 export type CalcState = Record<string, string>;
 
-const storageKey = (key: string) => `kalkulator-${key}`;
+const storageKey = (key: string) => `calculator-${key}`;
 
 /** The page's params from the URL if any is present, else the last stored inputs, else null. */
 export function loadState(key: string, names: string[]): CalcState | null {

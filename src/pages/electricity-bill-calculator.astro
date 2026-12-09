@@ -1,0 +1,456 @@
+---
+import ResetButton from "../components/ui/ResetButton.astro";
+import Disclaimer from "../components/ui/Disclaimer.astro";
+import BackLink from "../components/ui/BackLink.astro";
+import TechHeading from "../components/layout/TechHeading.astro";
+import Combobox from "../components/ui/Combobox.astro";
+import PublicLayout from "../layouts/PublicLayout.astro";
+import {
+  AFA,
+  TEMPORARY_THRESHOLD,
+  EEI,
+  TARIFFS,
+  CHECKED_ON,
+} from "../data/electricity-tariffs";
+import { MAX_KWH, monthParam } from "../lib/electricity-bill";
+import { formatIsoMs, isoToDmy } from "../lib/date-my";
+import { rm } from "../lib/money";
+export const prerender = true;
+
+const monthName = (b: string) =>
+  formatIsoMs(`${b}-01`, { month: "long", year: "numeric" });
+const sen = (x: number) => `${x > 0 ? "+" : ""}${(x / 100).toFixed(2)}`;
+const month = Object.keys(AFA).sort().reverse();
+const latest = month[0];
+const checked = isoToDmy(CHECKED_ON);
+
+const schedule = [
+  [
+    "Caj Tenaga (≤ 1,500 kWj sebulan)",
+    `${(TARIFFS.energy / 100).toFixed(2)} sen/kWj`,
+  ],
+  [
+    "Caj Tenaga (> 1,500 kWj sebulan, untuk semua kWj)",
+    `${(TARIFFS.highEnergy / 100).toFixed(2)} sen/kWj`,
+  ],
+  ["Caj Kapasiti", `${(TARIFFS.capacity / 100).toFixed(2)} sen/kWj`],
+  ["Caj Rangkaian", `${(TARIFFS.network / 100).toFixed(2)} sen/kWj`],
+  [
+    "Caj Peruncitan (dikecualikan pada ambang perlindungan dan ke bawah)",
+    `${rm(TARIFFS.retail)} sebulan`,
+  ],
+  [
+    "AFA (dikecualikan pada ambang perlindungan dan ke bawah)",
+    "berubah setiap bulan",
+  ],
+  [
+    `KWTBB (dikecualikan pada ${TARIFFS.kwtbbLimit} kWj dan ke bawah)`,
+    `${TARIFFS.kwtbbPerThousand / 10}%`,
+  ],
+  [
+    "Cukai Perkhidmatan (atas bahagian melebihi ambang)",
+    `${TARIFFS.taxPercent}%`,
+  ],
+];
+---
+
+<PublicLayout
+  title="Kalkulator Bil Elektrik TNB (Tarif Domestik 2025) | Hafiz Bahtiar"
+  description="Kira anggaran bil elektrik TNB rumah (Tarif Domestik Am, Semenanjung) ikut tarif 1 Julai 2025: caj tenaga, kapasiti, rangkaian, AFA, insentif cekap tenaga, KWTBB dan cukai."
+>
+  <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
+    <BackLink />
+    <div class="line-y">
+      <h1 class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl">
+        <TechHeading
+          text="Bil Elektrik"
+          fontSize={96}
+          fontWeight={400}
+          box="-my-12 h-48"
+        />
+      </h1>
+    </div>
+    <div class="line-y mt-10">
+      <p class="mx-2 text-lg">
+        Anggaran bil elektrik TNB untuk rumah (Tarif Domestik Am, Semenanjung
+        Malaysia), ikut struktur tarif berkuat kuasa 1 Julai 2025.
+      </p>
+    </div>
+    <div class="line-y mt-4">
+      <p class="mx-2 font-mono text-sm/6 tracking-widest text-gray-500 uppercase">
+        AFA terkini: {monthName(latest)} · disemak {checked}
+      </p>
+    </div>
+
+    <div class="line-y mt-10">
+      <form
+        id="bill"
+        class="mx-2 grid gap-3 sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)] sm:items-end"
+        novalidate
+      >
+        <label class="grid gap-1.5 text-sm/6 font-medium">
+          Penggunaan sebulan (kWj)
+          <input
+            id="bill-kwh"
+            type="number"
+            inputmode="numeric"
+            min="0"
+            max={MAX_KWH}
+            step="1"
+            value="600"
+            required
+            aria-describedby="bill-error"
+            class="field h-10"
+          />
+        </label>
+        <div class="grid gap-1.5">
+          <label for="bill-month" class="text-sm/6 font-medium">
+            Bulan penggunaan
+          </label>
+          <Combobox
+            id="bill-month"
+            listLabel="Bulan penggunaan"
+            searchPlaceholder="Cari bulan…"
+            value={latest}
+            options={month.map((b) => ({
+              value: b,
+              label: monthName(b),
+              keywords: b,
+              data: { afa: AFA[b], threshold: monthParam(b)!.threshold },
+            }))}
+          />
+        </div>
+        <p
+          id="bill-error"
+          role="alert"
+          class="text-sm/6 font-medium text-red-600 empty:hidden sm:col-span-2 dark:text-red-400"
+        ></p>
+        <ResetButton class="sm:col-span-2" />
+      </form>
+    </div>
+
+    <div class="line-y mt-10" aria-live="polite">
+      <div class="mx-2">
+        <p class="text-sm/6 text-gray-600 dark:text-gray-400">
+          Anggaran jumlah bil
+        </p>
+        <p class="text-4xl font-medium tracking-tight tabular-nums">
+          RM <span id="bill-total">-</span>
+        </p>
+        <p
+          id="bill-summary"
+          class="mt-1 text-sm/6 text-gray-600 dark:text-gray-400"
+        ></p>
+      </div>
+    </div>
+
+    <div class="line-y mt-6 overflow-x-auto">
+      <table class="w-full text-left text-sm/6 tabular-nums">
+        <thead class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
+          <tr class="border-b border-gray-950/5 dark:border-white/10">
+            <th class="px-2 py-2 font-medium">Komponen</th>
+            <th class="px-2 py-2 font-medium">Kiraan</th>
+            <th class="px-2 py-2 text-right font-medium">RM</th>
+          </tr>
+        </thead>
+        <tbody id="bill-rows"></tbody>
+      </table>
+    </div>
+    <div class="line-y mt-4">
+      <p class="mx-2 text-xs/5 text-gray-500 dark:text-gray-400">
+        Jumlah sebelum pelarasan penggenapan. Kiraan untuk satu bulan kalendar
+        penuh: TNB membahagikan tempoh bil yang merentas dua bulan (AFA dan
+        ambang ikut bulan), dan mengenakan cukai ke atas seluruh bil jika tempoh
+        bil kurang daripada 28 hari - kedua-duanya tidak dikira di sini. Tidak
+        termasuk tarif ToU, NEM/solar, rebat (cth. rebat RM40 e-Kasih),
+        tunggakan dan caj lain.
+      </p>
+    </div>
+
+    <div class="line-y mt-16">
+      <h2 class="mx-2 text-2xl font-medium tracking-tight">Jadual tarif</h2>
+    </div>
+    <div class="line-y mt-4">
+      <p class="mx-2 text-sm/6 text-gray-600 dark:text-gray-400">
+        Tarif Domestik Am TNB berkuat kuasa 1 Julai 2025. Ambang perlindungan{" "}
+        {TARIFFS.threshold} kWj sebulan; dinaikkan ke {TEMPORARY_THRESHOLD.kwh}{" "}
+        kWj bagi penggunaan {monthName(TEMPORARY_THRESHOLD.from)} hingga{" "}
+        {monthName(TEMPORARY_THRESHOLD.until)} (siaran akhbar TNB 18 September
+        2026).
+      </p>
+    </div>
+    <div class="line-y mt-4 overflow-x-auto">
+      <table class="w-full text-left text-sm/6">
+        <tbody>
+          {schedule.map(([k, v]) => (
+            <tr class="border-b border-gray-950/5 dark:border-white/10">
+              <td class="px-2 py-2">{k}</td>
+              <td class="px-2 py-2 text-right font-medium whitespace-nowrap tabular-nums">
+                {v}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="mt-10 grid gap-10 lg:grid-cols-2">
+      <div>
+        <div class="line-y">
+          <h3 class="mx-2 text-lg font-medium">Insentif Cekap Tenaga</h3>
+        </div>
+        <div class="line-y mt-2">
+          <p class="mx-2 text-sm/6 text-gray-600 dark:text-gray-400">
+            Kadar ikut jumlah penggunaan sebulan, dikenakan pada semua kWj.
+          </p>
+        </div>
+        <div class="line-y mt-2 overflow-x-auto">
+          <table class="w-full text-left text-sm/6 tabular-nums">
+            <thead class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
+              <tr class="border-b border-gray-950/5 dark:border-white/10">
+                <th class="px-2 py-2 font-medium">kWj sebulan</th>
+                <th class="px-2 py-2 text-right font-medium">sen/kWj</th>
+              </tr>
+            </thead>
+            <tbody>
+              {EEI.map((t, i) => (
+                <tr class="border-b border-gray-950/5 dark:border-white/10">
+                  <td class="px-2 py-1.5">
+                    {i === 0 ? 0 : EEI[i - 1].until + 1} -{" "}
+                    {t.until.toLocaleString("en-MY")}
+                  </td>
+                  <td class="px-2 py-1.5 text-right">
+                    {(t.rate / 100).toFixed(2)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div>
+        <div class="line-y">
+          <h3 class="mx-2 text-lg font-medium">AFA mengikut bulan</h3>
+        </div>
+        <div class="line-y mt-2">
+          <p class="mx-2 text-sm/6 text-gray-600 dark:text-gray-400">
+            Pelarasan Kos Bahan Api Secara Automatik, diumumkan setiap bulan
+            (negatif = rebat). Unjuran bulan hadapan tidak digunakan.
+          </p>
+        </div>
+        <div class="line-y mt-2 overflow-x-auto">
+          <table class="w-full text-left text-sm/6 tabular-nums">
+            <thead class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
+              <tr class="border-b border-gray-950/5 dark:border-white/10">
+                <th class="px-2 py-2 font-medium">Bulan penggunaan</th>
+                <th class="px-2 py-2 text-right font-medium">sen/kWj</th>
+              </tr>
+            </thead>
+            <tbody>
+              {month.map((b) => (
+                <tr class="border-b border-gray-950/5 dark:border-white/10">
+                  <td class="px-2 py-1.5">{monthName(b)}</td>
+                  <td class="px-2 py-1.5 text-right">{sen(AFA[b])}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="line-y mt-4">
+      <p class="mx-2 text-xs/5 text-gray-500 dark:text-gray-400">
+        Sumber:{" "}
+        <a
+          href="https://www.mytnb.com.my/tariff"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link"
+        >
+          myTNB - Tarif Elektrik
+        </a>{" "}
+        (Panduan Tarif Elektrik, contoh bil, kalkulator bil TNB) dan{" "}
+        <a
+          href="https://www.tnb.com.my/assets/press_releases/20260918_24_bm.pdf"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link"
+        >
+          siaran akhbar TNB 18 September 2026
+        </a>
+        . Disemak {checked}.
+      </p>
+    </div>
+
+    <div class="line-y mt-6">
+      <Disclaimer
+        copied
+        class="mx-2"
+        sources={[
+          {
+            name: "Tenaga Nasional Berhad (myTNB)",
+            href: "https://www.mytnb.com.my/tariff",
+          },
+        ]}
+      >
+        <Fragment
+          set:html={`Ini <strong>anggaran</strong> sahaja. Bil sebenar dikira oleh TNB ikut bacaan meter, tempoh bil dan kadar AFA bulanan yang berkuat kuasa, dan mungkin berbeza.`}
+        />
+      </Disclaimer>
+    </div>
+    <div class="mb-16 sm:mb-46"></div>
+  </div>
+</PublicLayout>
+
+<script>
+  import { TARIFFS } from "../data/electricity-tariffs";
+  import { MAX_KWH, calcBill, type Charge } from "../lib/electricity-bill";
+  import { ringgit, rm } from "../lib/money";
+  import {
+    loadState,
+    pickOption,
+    saveState,
+    type CalcState,
+  } from "../lib/calc-state";
+
+  const KEY = "electricity-bill";
+  const NAMES = ["kwh", "month"];
+
+  const initBill = () => {
+    const form = document.getElementById("bill");
+    if (!form || form.dataset.bound === "1") return;
+    form.dataset.bound = "1";
+    const kwhEl = document.getElementById("bill-kwh") as HTMLInputElement;
+    const monthEl = document.getElementById("bill-month") as HTMLSelectElement;
+    const error = document.getElementById("bill-error")!;
+    const totalEl = document.getElementById("bill-total")!;
+    const summary = document.getElementById("bill-summary")!;
+    const rowsEl = document.getElementById("bill-rows")!;
+    const sen = (x: number) => `${(x / 100).toFixed(2)} sen`;
+    const n = (x: number) => x.toLocaleString("ms-MY");
+    const sum = (c: Charge) => c.nonSt + c.st;
+
+    const row = (
+      label: string,
+      count: string,
+      amount: number,
+      strong = false,
+    ) => {
+      const tr = document.createElement("tr");
+      tr.className = `border-b border-gray-950/5 dark:border-white/10${strong ? " font-medium" : ""}`;
+      for (const [text, cls] of [
+        [label, ""],
+        [count, "text-gray-500 dark:text-gray-400"],
+        [ringgit(amount), "text-right"],
+      ]) {
+        const td = document.createElement("td");
+        td.className = `px-2 py-2 ${cls}`;
+        td.textContent = text;
+        tr.append(td);
+      }
+      return tr;
+    };
+
+    const update = () => {
+      const raw = kwhEl.value.trim();
+      const kwh = Number(raw);
+      const bad =
+        raw === "" || !Number.isInteger(kwh) || kwh < 0 || kwh > MAX_KWH;
+      kwhEl.setAttribute("aria-invalid", String(bad));
+      error.textContent = bad
+        ? `Masukkan penggunaan dalam kWj, nombor bulat 0 hingga ${n(MAX_KWH)}.`
+        : "";
+      if (bad) {
+        totalEl.textContent = "-";
+        summary.textContent = "";
+        rowsEl.replaceChildren();
+        return;
+      }
+      const opt = monthEl.selectedOptions[0];
+      const threshold = Number(opt?.dataset.threshold);
+      const b = calcBill(kwh, { afa: Number(opt?.dataset.afa), threshold });
+      const excess = b.kwhSt > 0;
+      const exempt = `dikecualikan (≤ ${n(threshold)} kWj)`;
+      totalEl.textContent = ringgit(b.total);
+      summary.textContent = `${n(kwh)} kWj · ${opt?.textContent?.trim() ?? ""} · ambang perlindungan ${n(threshold)} kWj`;
+      rowsEl.replaceChildren(
+        row("Caj Tenaga", `${n(kwh)} × ${sen(b.rate.energy)}`, sum(b.energy)),
+        row(
+          "AFA",
+          excess ? `${n(kwh)} × ${sen(b.rate.afa)}` : exempt,
+          sum(b.afa),
+        ),
+        row(
+          "Caj Kapasiti",
+          `${n(kwh)} × ${sen(TARIFFS.capacity)}`,
+          sum(b.capacity),
+        ),
+        row(
+          "Caj Rangkaian",
+          `${n(kwh)} × ${sen(TARIFFS.network)}`,
+          sum(b.network),
+        ),
+        row(
+          "Caj Peruncitan",
+          excess ? `${rm(TARIFFS.retail)} sebulan` : exempt,
+          sum(b.retail),
+        ),
+        row(
+          "Insentif Cekap Tenaga",
+          b.rate.eei
+            ? `${n(kwh)} × ${sen(b.rate.eei)}`
+            : `tiada (> ${n(1000)} kWj)`,
+          b.eei,
+        ),
+        row("Caj penggunaan bulan semasa", "", b.charge, true),
+        row(
+          "Cukai Perkhidmatan 8%",
+          excess
+            ? `atas ${n(b.kwhSt)} kWj melebihi ${n(threshold)} kWj`
+            : exempt,
+          b.tax,
+        ),
+        row(
+          "KWTBB 1.6%",
+          kwh > TARIFFS.kwtbbLimit
+            ? "tenaga + kapasiti + rangkaian - insentif"
+            : `dikecualikan (≤ ${TARIFFS.kwtbbLimit} kWj)`,
+          b.kwtbb,
+        ),
+        row("Anggaran jumlah bil", "", b.total, true),
+      );
+    };
+    const read = (): CalcState => ({
+      kwh: kwhEl.value.trim(),
+      month: monthEl.value,
+    });
+    // Same rule as update(); a month not in the picker (no AFA yet) is ignored.
+    const apply = (s: CalcState) => {
+      const k = Number(s.kwh);
+      if (s.kwh?.trim() && Number.isInteger(k) && k >= 0 && k <= MAX_KWH)
+        kwhEl.value = String(k);
+      pickOption(monthEl, s.month);
+    };
+    const defaults = read();
+    const saved = loadState(KEY, NAMES);
+    if (saved) {
+      apply(saved);
+      saveState(KEY, NAMES, read());
+    }
+    const changed = () => {
+      update();
+      saveState(KEY, NAMES, read());
+    };
+    kwhEl.addEventListener("input", changed);
+    monthEl.addEventListener("change", changed);
+    form.querySelector("[data-reset]")!.addEventListener("click", () => {
+      apply(defaults);
+      saveState(KEY, NAMES, null);
+      update();
+    });
+    form.addEventListener("submit", (e) => e.preventDefault());
+    update();
+  };
+  initBill();
+  document.addEventListener("astro:page-load", initBill);
+</script>

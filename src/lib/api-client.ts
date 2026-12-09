@@ -102,8 +102,7 @@ export class ApiClient {
 
                 this.clearAuthState();
                 if (typeof window !== 'undefined') {
-                    // Admin pages sign in at /admin/login; everyone else at /login.
-                    window.location.href = window.location.pathname.startsWith('/admin') ? '/admin/login' : '/login';
+                    window.location.href = '/login';
                 }
                 return null;
             }

@@ -18,7 +18,7 @@ interface Props {
 
 const { title, description, image, type, publishedTime, imageAlt, noindex } =
   Astro.props;
-import { ChatBubble } from "../components/tanya/ChatBubble";
+import { ChatBubble } from "../components/ask/ChatBubble";
 import { TURNSTILE_SITE_KEY } from "../lib/constants";
 ---
 
@@ -53,7 +53,7 @@ import { TURNSTILE_SITE_KEY } from "../lib/constants";
     </div>
     <div class="gutter gutter-right" aria-hidden="true"></div>
   </div>
-  <!-- Tanya AI bubble (docs/features/tanya.md); persisted so an open chat survives navigation. -->
+  <!-- Tanya AI bubble (docs/features/ask.md); persisted so an open chat survives navigation. -->
   <ChatBubble client:idle siteKey={TURNSTILE_SITE_KEY} transition:persist="tanya" />
   <!-- Page transition overlay (lib/pixel-swipe.ts); persisted so it survives the swap. -->
   <canvas
@@ -99,9 +99,9 @@ import { TURNSTILE_SITE_KEY } from "../lib/constants";
 
     // Waktu Solat without ?zone= opens the zone picked last time (saved by the
     // page itself); a hard load is handled by the page's inline script.
-    if (e.to.pathname === "/waktu-solat" && !e.to.searchParams.has("zone")) {
+    if (e.to.pathname === "/prayer-times" && !e.to.searchParams.has("zone")) {
       try {
-        const z = localStorage.getItem("waktu-solat-zone");
+        const z = localStorage.getItem("prayer-times-zone");
         if (z && /^[A-Z]{3}\d{2}$/.test(z)) e.to.searchParams.set("zone", z);
       } catch {
         // storage blocked: default zone

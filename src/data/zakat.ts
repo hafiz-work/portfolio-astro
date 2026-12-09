@@ -22,8 +22,8 @@ export const ZAKAT_GOLD_RULES = "https://www.zakat.com.my/info-zakat/jenis-jenis
  * stored gold (incl. unworn jewellery) "menyamai atau melebihi nisab 85 gram"; worn jewellery
  * "melebihi 800 gram". Valued at PPZ's gold price per gram for the year (NISAB_WP), gross weight.
  */
-export const URUF_SIMPAN_G = 85;
-export const URUF_PAKAI_G = 800;
+export const URUF_SAVINGS_G = 85;
+export const URUF_WORN_G = 800;
 
 /** Zakat on savings and gold: 2.5% (PPZ-MAIWP, "Kadar Zakat 2.5%"). */
 export const RATE_PER_MILLE = 25;
@@ -34,18 +34,18 @@ export const RATE_PER_MILLE = 25;
  * state's nisab AND savings method are confirmed on its own site. Checked 2026-12-08; `href`
  * left out where the official site was unreachable (Kedah: broken TLS certificate; Perak: 404).
  */
-export const ZAKAT_NEGERI: { negeri: string; body: string; href?: string }[] = [
-  { negeri: "Johor", body: "Majlis Agama Islam Negeri Johor", href: "https://www.maij.gov.my/" },
-  { negeri: "Kedah", body: "Lembaga Zakat Negeri Kedah" },
-  { negeri: "Kelantan", body: "Majlis Agama Islam dan Adat Istiadat Melayu Kelantan", href: "https://www.e-maik.my/" },
-  { negeri: "Melaka", body: "Pusat Zakat Melaka", href: "https://www.izakat.com/" },
-  { negeri: "Negeri Sembilan", body: "Majlis Agama Islam Negeri Sembilan", href: "https://portal.mains.gov.my/" },
-  { negeri: "Pahang", body: "Pusat Kutipan Zakat Pahang", href: "https://zakatpahang.my/" },
-  { negeri: "Perak", body: "Majlis Agama Islam dan Adat Melayu Perak" },
-  { negeri: "Perlis", body: "Majlis Agama Islam dan Adat Istiadat Melayu Perlis", href: "https://www.maips.gov.my/" },
-  { negeri: "Pulau Pinang", body: "Zakat Pulau Pinang (MAINPP)", href: "https://zakat.mainpp.gov.my/" },
-  { negeri: "Sabah", body: "Pusat Zakat Sabah", href: "https://zakat.sabah.gov.my/" },
-  { negeri: "Sarawak", body: "Tabung Baitulmal Sarawak", href: "https://www.tbs.org.my/" },
-  { negeri: "Selangor", body: "Lembaga Zakat Selangor", href: "https://www.zakatselangor.com.my/" },
-  { negeri: "Terengganu", body: "Majlis Agama Islam dan Adat Melayu Terengganu (MAIDAM)", href: "https://maidam.gov.my/" },
+export const ZAKAT_STATES: { state: string; body: string; href?: string }[] = [
+  { state: "Johor", body: "Majlis Agama Islam Negeri Johor", href: "https://www.maij.gov.my/" },
+  { state: "Kedah", body: "Lembaga Zakat Negeri Kedah" },
+  { state: "Kelantan", body: "Majlis Agama Islam dan Adat Istiadat Melayu Kelantan", href: "https://www.e-maik.my/" },
+  { state: "Melaka", body: "Pusat Zakat Melaka", href: "https://www.izakat.com/" },
+  { state: "Negeri Sembilan", body: "Majlis Agama Islam Negeri Sembilan", href: "https://portal.mains.gov.my/" },
+  { state: "Pahang", body: "Pusat Kutipan Zakat Pahang", href: "https://zakatpahang.my/" },
+  { state: "Perak", body: "Majlis Agama Islam dan Adat Melayu Perak" },
+  { state: "Perlis", body: "Majlis Agama Islam dan Adat Istiadat Melayu Perlis", href: "https://www.maips.gov.my/" },
+  { state: "Pulau Pinang", body: "Zakat Pulau Pinang (MAINPP)", href: "https://zakat.mainpp.gov.my/" },
+  { state: "Sabah", body: "Pusat Zakat Sabah", href: "https://zakat.sabah.gov.my/" },
+  { state: "Sarawak", body: "Tabung Baitulmal Sarawak", href: "https://www.tbs.org.my/" },
+  { state: "Selangor", body: "Lembaga Zakat Selangor", href: "https://www.zakatselangor.com.my/" },
+  { state: "Terengganu", body: "Majlis Agama Islam dan Adat Melayu Terengganu (MAIDAM)", href: "https://maidam.gov.my/" },
 ];

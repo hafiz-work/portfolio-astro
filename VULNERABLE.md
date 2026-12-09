@@ -6,9 +6,9 @@ Open items only - fixed findings are removed (see git history). Deploy/verificat
 ## ⚠️ Important - read first (for other agents)
 
 - **The public family API is sanitized in the backend** (`hono-workers` `family-public-dto.ts`, verified in production 2026-10-17). Keep `src/lib/family-privacy.ts` as the second layer anyway and never pass raw API family data to an island.
-- **Login rate limiting is server-side in code** (`/auth` router: per IP, per account, global - `hono-workers` `src/routes/v1/owner/auth.ts`). The client lockout in `LoginForm.tsx` / `admin/login.astro` is UX only; don't rely on it.
+- **Login rate limiting is server-side in code** (`/auth` router: per IP, per account, global - `hono-workers` `src/routes/v1/owner/auth.ts`). The client lockout in `LoginForm.tsx` is UX only; don't rely on it.
 - **Any new `set:html` on API or user data must go through the sanitizer** (`bun scripts/check-sanitize.ts`). `family-chart` uses innerHTML - card text must stay escaped (`bun scripts/check-chart-data.ts`).
-- **Untrusted URL/localStorage input** (calculator state, `?zone=`, `?stesen=`, `?lokasi=`, `?negeri=`…) is validated against an allow-list before use and written to `.value` / text, never HTML. Keep that rule for new params.
+- **Untrusted URL/localStorage input** (calculator state, `?zone=`, `?station=`, `?location=`, `?state=`…) is validated against an allow-list before use and written to `.value` / text, never HTML. Keep that rule for new params.
 
 ## Open
 

@@ -40,10 +40,15 @@ export function LoginForm({ siteKey }: { siteKey: string }) {
 
   useEffect(() => {
     turnstile.current = createTurnstile("turnstile-login", siteKey, "login");
-    // Notice carried over from a sign-out that could not revoke the server
-    // session (a toast would die on the navigation that delivered us here).
-    if (new URLSearchParams(window.location.search).get("session") === "unrevoked") {
+    // Notices carried over from a sign-out (session not revoked) or a password change - a toast would die on the
+    // navigation that delivered us here.
+    const notice = new URLSearchParams(window.location.search);
+    if (notice.get("session") === "unrevoked") {
       setStatus({ kind: "error", text: "Server session may not be revoked. Sign in and out again once you're back online." });
+    } else if (notice.get("password") === "changed") {
+      setStatus({ kind: "success", text: "Password updated. Sign in with your new password." });
+    }
+    if (notice.has("session") || notice.has("password")) {
       window.history.replaceState(window.history.state, "", window.location.pathname);
     }
     // Already signed in (refresh cookie still valid)? Go home.

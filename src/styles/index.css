@@ -919,7 +919,7 @@ html[data-theme-switching]::view-transition-new(root) {
     display: none;
 }
 
-/* Falling rain behind an element's content (/ipu: MET forecast rain/thunderstorm).
+/* Falling rain behind an element's content (/air-quality: MET forecast rain/thunderstorm).
    `.rain-storm` adds a lightning flicker. Still with reduced motion. */
 @layer components {
     .rain {

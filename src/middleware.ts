@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from "astro";
+import { legacyRedirect } from "./lib/legacy-urls";
 
 /**
  * Security headers for SSR-generated HTML documents.
@@ -13,7 +14,7 @@ import type { MiddlewareHandler } from "astro";
  * frame-ancestors, which Astro's policy leaves out (it is ignored in <meta>).
  */
 /** Routes other sites may put in an <iframe> (see the end of onRequest). */
-const EMBEDDABLE = new Set(["/waktu-solat/embed", "/ipu/embed"]);
+const EMBEDDABLE = new Set(["/prayer-times/embed", "/air-quality/embed"]);
 
 const SECURITY_HEADERS: Record<string, string> = {
   // No `preload`: the domain is not on the HSTS preload list (pentest 2026-10-22 F-07).
@@ -23,7 +24,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   // client:only styles (prepareForClientOnlyComponents); DENY would hang navigation.
   "X-Frame-Options": import.meta.env.DEV ? "SAMEORIGIN" : "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
-  // geolocation=(self): /waktu-solat "Guna lokasi saya" (still asks the user first).
+  // geolocation=(self): /prayer-times "Guna lokasi saya" (still asks the user first).
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(self)",
 };
 
@@ -38,6 +39,9 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
     url.hostname = "hafizbahtiar.com";
     return context.redirect(url.toString(), 301);
   }
+  // Old Malay URLs (src/lib/legacy-urls.ts).
+  const moved = legacyRedirect(url);
+  if (moved) return context.redirect(moved, 301);
 
   // Admin shell gate - defense-in-depth + UX, NOT a security boundary.
   //
@@ -55,14 +59,14 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
   // The flag is client-settable, so this is not access control: every admin
   // page still fetches its data client-side behind the backend's real auth.
   const path = url.pathname;
-  // /admin/login is the admin sign-in page itself - never gate it.
-  const isAdminRoute =
-    (path === "/admin" || path.startsWith("/admin/")) && path !== "/admin/login";
+  // One sign-in page for everyone: /login sends admins on to /admin. Old /admin/login links still land there.
+  if (path === "/admin/login") return context.redirect(`/login${url.search}`, 301);
+  const isAdminRoute = path === "/admin" || path.startsWith("/admin/");
   // /account/verify is the email-link landing page - reachable signed out.
   const isAccountRoute =
     (path === "/account" || path.startsWith("/account/")) && !path.startsWith("/account/verify");
   if ((isAdminRoute || isAccountRoute) && context.cookies.get("session_active")?.value !== "1") {
-    return context.redirect(isAdminRoute ? "/admin/login" : "/login", 302);
+    return context.redirect("/login", 302);
   }
 
   const response = await next();

@@ -32,7 +32,7 @@ Each has its own `<script>` that calls a `setup*()` on load and re-registers on 
 ## React components
 - `Select.tsx` - React Dropdown. Its menu is `position: fixed` from the trigger (opens upward near the bottom),
   so table/card overflow can't clip it - but inside a `transform` / `filter` / `backdrop-filter` ancestor it
-  opens in the wrong place: use a modal `<dialog>` there (example: `StationPicker` in [pengangkutan-awam](pengangkutan-awam.md)).
+  opens in the wrong place: use a modal `<dialog>` there (example: `StationPicker` in [public-transport](public-transport.md)).
 - `DataTable` (admin), `AccountDataTable` (account) - TanStack tables.
 
 ## Maps
@@ -46,14 +46,14 @@ Each has its own `<script>` that calls a `setup*()` on load and re-registers on 
   subtitle, detail, badge, markerClass, hex `color`, `label` shown from `labelZoom` (default 13), `effect`,
   popup `extra`), optional `lines` (`{ coordinates, color, width }`, included in the fit), `renderDetail(point,
   select)` (a place panel instead of the popup: card from sm, bottom sheet on phones above the tab bar, drag the
-  handle; Esc/X closes), `initialId`, `onSelect(id | null)` (every change - pages keep `?stesen=` / localStorage
+  handle; Esc/X closes), `initialId`, `onSelect(id | null)` (every change - pages keep `?station=` / localStorage
   in step; a selected point that leaves `points` is closed with `onSelect(null)`), `searchPlaceholder`,
   `focusZoom`, `me` (a location reading already taken). Built in: fit all points, click/Enter selects + flies,
   zoom/locate/fullscreen, theme pill, "Lokasi saya" pill (one reading, pulsing dot, remembered across remounts);
   markers glide to a new lat/lng for the same id. Select from outside:
   `window.dispatchEvent(new CustomEvent("points-map:focus", { detail: { id } }))`. Mount with
-  `client:only="react"` inside a fixed-height parent. Used by `/ipu`, `/gempa`, `/kiblat`, Masjid terdekat.
-- The transit map is its own engine (MapLibre globe + three.js) - see [pengangkutan-awam](pengangkutan-awam.md).
+  `client:only="react"` inside a fixed-height parent. Used by `/air-quality`, `/earthquakes`, `/qibla`, Masjid terdekat.
+- The transit map is its own engine (MapLibre globe + three.js) - see [public-transport](public-transport.md).
 
 ## Lib helpers (`src/lib/`)
 `date-my` (`todayMY`, `formatIsoMs`, `isoToDmy`, `dmyToIso`, `addDays`/`addMonths`), `geo` (`distanceKm`,

@@ -1,0 +1,228 @@
+---
+import Disclaimer from "../components/ui/Disclaimer.astro";
+import BackLink from "../components/ui/BackLink.astro";
+export const prerender = false;
+import TechHeading from "../components/layout/TechHeading.astro";
+import PublicLayout from "../layouts/PublicLayout.astro";
+import LineChart from "../components/ui/LineChart.astro";
+import { getGoldPrice, perGram, SIZES } from "../lib/gold-price";
+import { formatIsoMs } from "../lib/date-my";
+import { rm } from "../lib/money";
+
+const data = await getGoldPrice();
+const BNM_PAGE = "https://www.bnm.gov.my/kijang-emas-prices";
+
+const money = (n: number) => rm(Math.round(n * 100));
+const longDate = (iso: string) =>
+  formatIsoMs(iso, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+const shortDate = (iso: string) =>
+  formatIsoMs(iso, { day: "numeric", month: "short" });
+const change = (now: number, before: number | undefined) => {
+  if (before === undefined || now === before)
+    return {
+      text: "Tiada perubahan",
+      tone: "text-gray-500 dark:text-gray-400",
+    };
+  const d = now - before;
+  return {
+    text: `${d > 0 ? "+" : "−"}${money(Math.abs(d))} (${Math.abs((d / before) * 100).toFixed(1)}%)`,
+    tone:
+      d > 0
+        ? "text-gray-950 dark:text-white"
+        : "text-sky-600 dark:text-sky-400",
+  };
+};
+
+// 1 oz trend in thousands of ringgit: priceAxis steps stop at 2, like /blood-donation.
+const trend = data?.trend ?? [];
+const SERIES = [
+  { key: "selling", label: "Harga jual", color: "#0284c7", dash: "" },
+  { key: "buying", label: "Harga beli balik", color: "#d97706", dash: "6 3" },
+] as const;
+const chart = SERIES.map((s) => ({
+  color: s.color,
+  dash: s.dash,
+  values: trend.map((d) => d.one_oz[s.key] / 1000),
+  titles: trend.map(
+    (d) => `${s.label}, ${shortDate(d.date)}: ${money(d.one_oz[s.key])}`,
+  ),
+}));
+const chartDesc = trend.length
+  ? `Harga jual 1 auns dari ${money(trend[0].one_oz.selling)} (${shortDate(trend[0].date)}) ke ${money(trend.at(-1)!.one_oz.selling)} (${shortDate(trend.at(-1)!.date)}).`
+  : "";
+---
+
+<PublicLayout
+  title="Harga Emas Kijang Emas Hari Ini | Hafiz Bahtiar"
+  description="Harga Kijang Emas hari ini daripada Bank Negara Malaysia - harga jual dan beli balik 1, ½ dan ¼ auns, harga segram, dengan trend 30 hari."
+>
+  <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
+    <BackLink />
+    <div class="line-y">
+      <h1 class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl">
+        <TechHeading
+          text="Harga Emas"
+          fontSize={96}
+          fontWeight={400}
+          box="-my-12 h-48"
+        />
+      </h1>
+    </div>
+    <div class="line-y mt-10">
+      <p class="mx-2 text-lg">
+        Harga Kijang Emas, syiling emas pelaburan rasmi Malaysia, seperti yang
+        ditetapkan Bank Negara Malaysia setiap hari bekerja.
+      </p>
+    </div>
+
+    {data ? (
+      <>
+        <div class="line-y mt-4">
+          <p class="mx-2 font-mono text-sm/6 tracking-widest text-gray-500 uppercase">
+            Harga bagi {longDate(data.today.date)}
+          </p>
+        </div>
+
+        <div class="line-y mt-10">
+          <dl class="grid gap-px bg-gray-950/5 sm:grid-cols-3 dark:bg-white/10">
+            {SIZES.map((s) => {
+              const p = data.today[s.key];
+              const c = change(p.selling, data.previous?.[s.key].selling);
+              return (
+                <div class="bg-white px-4 py-6 sm:px-6 dark:bg-gray-950">
+                  <dt class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
+                    {s.label}
+                  </dt>
+                  <dd class="mt-2">
+                    <span class="block text-xs/5 text-gray-500 dark:text-gray-400">
+                      Harga jual
+                    </span>
+                    <span class="block text-3xl font-medium tracking-tighter tabular-nums sm:text-4xl">
+                      {money(p.selling)}
+                    </span>
+                    <span class:list={["block text-xs/5 tabular-nums", c.tone]}>
+                      {c.text}
+                    </span>
+                    <span class="mt-3 block text-xs/5 text-gray-500 dark:text-gray-400">
+                      Harga beli balik
+                    </span>
+                    <span class="block text-lg font-medium tabular-nums">
+                      {money(p.buying)}
+                    </span>
+                    <span class="mt-3 block text-xs/5 text-gray-500 tabular-nums dark:text-gray-400">
+                      ≈ {money(perGram(p.selling, s.oz))} / gram (jual)
+                    </span>
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+        </div>
+        <div class="line-y mt-4">
+          <p class="mx-2 text-xs/5 text-gray-500 dark:text-gray-400">
+            Harga jual: harga anda membeli syiling. Harga beli balik: harga yang
+            dibayar apabila anda menjualnya semula. Perubahan berbanding hari
+            harga sebelumnya
+            {data.previous && ` (${shortDate(data.previous.date)})`}. Harga
+            segram dikira daripada 1 auns troy = 31.1035 g dan termasuk kos
+            syiling - bukan harga emas pasaran.
+          </p>
+        </div>
+
+        {trend.length > 1 && (
+          <>
+            <div class="line-y mt-10">
+              <p class="eyebrow mx-2">
+                Trend {trend.length} hari harga (1 auns)
+              </p>
+            </div>
+            <div class="line-y mt-4">
+              <div class="mx-2">
+                <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs/5 text-gray-600 dark:text-gray-400">
+                  {SERIES.map((s) => (
+                    <span class="inline-flex items-center gap-1.5">
+                      <svg width="18" height="6" aria-hidden="true">
+                        <line
+                          x1="0"
+                          y1="3"
+                          x2="18"
+                          y2="3"
+                          stroke={s.color}
+                          stroke-width="2"
+                          stroke-dasharray={s.dash || undefined}
+                        />
+                      </svg>
+                      {s.label}
+                    </span>
+                  ))}
+                </div>
+                <LineChart
+                  id="gold-chart"
+                  class="mt-3"
+                  height={220}
+                  left={64}
+                  title={`Harga Kijang Emas 1 auns, ${trend.length} hari harga (ribu RM)`}
+                  desc={chartDesc}
+                  series={chart}
+                  xLabels={trend.map((d) => shortDate(d.date))}
+                  xEvery={5}
+                  yLabel={(t: number) => `RM ${t}k`}
+                  markLast
+                />
+              </div>
+            </div>
+          </>
+        )}
+
+        <div class="line-y mt-4">
+          <p class="mx-2 text-xs/5 text-gray-500 dark:text-gray-400">
+            Sumber:{" "}
+            <a
+              href={BNM_PAGE}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="link"
+            >
+              {data.source}
+            </a>
+            {data.stale &&
+              " (data simpanan - sumber tak dapat dicapai sekarang)"}
+            . Harga hanya pada hari bekerja; hujung minggu dan cuti umum guna
+            harga terakhir.
+          </p>
+        </div>
+      </>
+    ) : (
+      <div class="line-y mt-10">
+        <p class="mx-2 text-sm/7 text-gray-600 dark:text-gray-400">
+          Harga Kijang Emas tak dapat diambil dari Bank Negara Malaysia
+          sekarang. Cuba lagi sebentar, atau semak terus di{" "}
+          <a
+            href={BNM_PAGE}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="link"
+          >
+            bnm.gov.my
+          </a>
+          .
+        </p>
+      </div>
+    )}
+    <div class="line-y mt-6">
+      <Disclaimer
+        class="mx-2"
+        sources={[{ name: "Bank Negara Malaysia", href: BNM_PAGE }]}
+      >
+        Ini harga rujukan Kijang Emas, bukan nasihat pelaburan. Harga di kaunter
+        Maybank (pengedar Kijang Emas) adalah muktamad.
+      </Disclaimer>
+    </div>
+    <div class="mb-16 sm:mb-46"></div>
+  </div>
+</PublicLayout>

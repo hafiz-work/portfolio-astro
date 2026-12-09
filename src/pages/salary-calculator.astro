@@ -1,0 +1,761 @@
+---
+import ResetButton from "../components/ui/ResetButton.astro";
+import Disclaimer from "../components/ui/Disclaimer.astro";
+import BackLink from "../components/ui/BackLink.astro";
+export const prerender = true; // the calculation runs in the browser
+import TechHeading from "../components/layout/TechHeading.astro";
+import Combobox from "../components/ui/Combobox.astro";
+import PublicLayout from "../layouts/PublicLayout.astro";
+
+import { MTD_2026 } from "../data/mtd/2026";
+
+const EPF_URL =
+  "https://www.kwsp.gov.my/en/employer/responsibilities/mandatory-contribution";
+const LHDN_CALC_URL = "https://calcpcbplus.hasil.gov.my/HITS_CE/MainScreen";
+const SOCSO_URL = "https://www.perkeso.gov.my/kadar-caruman";
+const MONTHS = [
+  "Januari",
+  "Februari",
+  "Mac",
+  "April",
+  "Mei",
+  "Jun",
+  "Julai",
+  "Ogos",
+  "September",
+  "Oktober",
+  "November",
+  "Disember",
+];
+const CHILDREN = [
+  ["child-regular", "Anak bawah 18 / belum belajar IPT"],
+  ["child-ipt", "Anak 18+ belajar diploma ke atas"],
+  ["child-oku", "Anak OKU"],
+  ["child-okuipt", "Anak OKU belajar diploma ke atas"],
+] as const;
+const row = "flex items-baseline justify-between gap-4 px-2 py-3";
+---
+
+<PublicLayout
+  title="Kalkulator Gaji (KWSP, PCB, PERKESO, SIP) | Hafiz Bahtiar"
+  description="Kira caruman KWSP, PCB (potongan cukai bulanan), PERKESO termasuk LINDUNG 24 Jam, SIP dan gaji bersih mengikut jadual rasmi KWSP, LHDN dan PERKESO."
+>
+  <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
+    <BackLink />
+    <div class="line-y">
+      <h1 class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl">
+        <TechHeading
+          text="Kalkulator Gaji"
+          fontSize={96}
+          fontWeight={400}
+          box="-my-12 h-48"
+        />
+      </h1>
+    </div>
+    <div class="line-y mt-10">
+      <p class="mx-2 text-lg">
+        Caruman KWSP, PCB, PERKESO dan SIP majikan dan pekerja, serta gaji
+        bersih bagi gaji sebulan. Dikira dalam pelayar anda - tiada data gaji
+        dihantar ke mana-mana.
+      </p>
+    </div>
+
+    <div class="line-y mt-10">
+      <form id="epf" class="mx-2 grid gap-4 sm:grid-cols-2 sm:items-end">
+        <label class="grid gap-1.5 text-sm/6 font-medium">
+          Gaji bulanan (RM)
+          <input
+            id="epf-salary"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            max="1000000"
+            step="0.01"
+            value="3000"
+            class="field h-10"
+          />
+        </label>
+        <label class="grid gap-1.5 text-sm/6 font-medium">
+          Bonus / saraan tambahan bulan ini (RM)
+          <input
+            id="epf-bonus"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            max="10000000"
+            step="0.01"
+            value="0"
+            class="field h-10"
+          />
+        </label>
+        <div class="grid gap-1.5">
+          <label for="epf-status" class="text-sm/6 font-medium">
+            Status
+          </label>
+          <Combobox
+            id="epf-status"
+            listLabel="Status"
+            searchPlaceholder="Cari status…"
+            value="citizen"
+            options={[
+              { value: "citizen", label: "Warganegara" },
+              {
+                value: "pr",
+                label:
+                  "Penduduk Tetap (PR) atau bukan warganegara berdaftar sebelum 1 Ogos 1998",
+              },
+              { value: "foreign", label: "Bukan warganegara" },
+            ]}
+          />
+        </div>
+        <label class="flex items-center gap-2 text-sm/6 font-medium sm:col-span-2">
+          <input
+            id="epf-age60"
+            type="checkbox"
+            class="size-4 accent-sky-500"
+          />
+          Umur 60 tahun ke atas
+        </label>
+
+        <h2 class="mt-4 text-base/7 font-semibold sm:col-span-2">
+          PCB (potongan cukai bulanan)
+        </h2>
+        <div class="grid gap-1.5">
+          <label for="mtd-month" class="text-sm/6 font-medium">
+            Bulan gaji
+          </label>
+          <Combobox
+            id="mtd-month"
+            listLabel="Bulan gaji"
+            searchPlaceholder="Cari bulan…"
+            value="1"
+            options={MONTHS.map((label, i) => ({
+              value: String(i + 1),
+              label,
+            }))}
+          />
+        </div>
+        <label class="flex items-center gap-2 text-sm/6 font-medium">
+          <input
+            id="mtd-resident"
+            type="checkbox"
+            checked
+            class="size-4 accent-sky-500"
+          />
+          Pemastautin cukai Malaysia
+        </label>
+        <div class="grid gap-1.5 sm:col-span-2" data-resident>
+          <label for="mtd-category" class="text-sm/6 font-medium">
+            Taraf (kategori PCB)
+          </label>
+          <Combobox
+            id="mtd-category"
+            listLabel="Taraf"
+            searchPlaceholder="Cari taraf…"
+            value="1"
+            options={[
+              { value: "1", label: "Bujang" },
+              { value: "2", label: "Berkahwin, pasangan tidak bekerja" },
+              {
+                value: "3",
+                label:
+                  "Berkahwin dan pasangan bekerja, bercerai, balu/duda, atau bujang dengan anak angkat",
+              },
+            ]}
+          />
+        </div>
+        {CHILDREN.map(([id, label]) => (
+          <label
+            class="grid gap-1.5 text-sm/6 font-medium"
+            data-resident
+            data-anak
+          >
+            {label}
+            <input
+              id={`mtd-${id}`}
+              type="number"
+              inputmode="numeric"
+              min="0"
+              max="20"
+              step="1"
+              value="0"
+              class="field h-10"
+            />
+          </label>
+        ))}
+        <label
+          class="flex items-center gap-2 text-sm/6 font-medium"
+          data-resident
+        >
+          <input id="mtd-oku" type="checkbox" class="size-4 accent-sky-500" />
+          Saya OKU
+        </label>
+        <label
+          class="flex items-center gap-2 text-sm/6 font-medium"
+          data-resident
+          data-pasangan
+        >
+          <input
+            id="mtd-spouse-oku"
+            type="checkbox"
+            class="size-4 accent-sky-500"
+          />
+          Pasangan OKU
+        </label>
+        <label
+          class="grid gap-1.5 text-sm/6 font-medium sm:col-span-2"
+          data-resident
+        >
+          Potongan dibenarkan (TP1) bulan ini (RM)
+          <span class="text-xs/5 font-normal text-gray-500">
+            Contoh: insurans hayat/takaful, SSPN, yuran pengajian sendiri,
+            perubatan ibu bapa - dalam had pelepasan LHDN. Bulan-bulan sebelum
+            ini dianggap tiada.
+          </span>
+          <input
+            id="mtd-tp1"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            max="1000000"
+            step="0.01"
+            value="0"
+            class="field h-10"
+          />
+        </label>
+        <label class="grid gap-1.5 text-sm/6 font-medium sm:col-span-2">
+          Zakat dipotong setiap bulan (RM)
+          <input
+            id="mtd-zakat"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            max="100000"
+            step="0.01"
+            value="0"
+            class="field h-10"
+          />
+        </label>
+        <p
+          id="epf-error"
+          role="alert"
+          class="text-sm/6 font-medium text-red-600 empty:hidden sm:col-span-2 dark:text-red-400"
+        ></p>
+        <ResetButton class="sm:col-span-2" />
+      </form>
+    </div>
+
+    <div class="line-y mt-10">
+      <dl
+        class="divide-y divide-gray-950/5 text-sm/6 tabular-nums dark:divide-white/10"
+        aria-live="polite"
+      >
+        <div class={row}>
+          <dt class="text-gray-600 dark:text-gray-400">Jadual Ketiga</dt>
+          <dd id="epf-share" class="font-medium">
+            -
+          </dd>
+        </div>
+        <div class={row} data-split>
+          <dt class="text-gray-600 dark:text-gray-400">Caruman majikan</dt>
+          <dd id="epf-employer" class="font-medium">
+            -
+          </dd>
+        </div>
+        <div class={row} data-split>
+          <dt class="text-gray-600 dark:text-gray-400">Caruman pekerja</dt>
+          <dd id="epf-employee" class="font-medium">
+            -
+          </dd>
+        </div>
+        <div class={row}>
+          <dt class="text-gray-600 dark:text-gray-400">Jumlah caruman</dt>
+          <dd id="epf-total" class="font-medium">
+            -
+          </dd>
+        </div>
+        <div class={row}>
+          <dt class="text-gray-600 dark:text-gray-400">PCB</dt>
+          <dd id="epf-mtd" class="font-medium">
+            -
+          </dd>
+        </div>
+        <div class={row} id="mtd-bonus-row" hidden>
+          <dt class="text-gray-600 dark:text-gray-400">
+            PCB atas bonus
+            <span class="block text-xs/5 text-gray-500">
+              sebahagian daripada PCB di atas; baki bonus = bonus − KWSP bonus −
+              PCB bonus
+            </span>
+          </dt>
+          <dd id="epf-mtd-bonus" class="font-medium">
+            -
+          </dd>
+        </div>
+        <div class={row}>
+          <dt class="text-gray-600 dark:text-gray-400">Zakat</dt>
+          <dd id="epf-zakat" class="font-medium">
+            -
+          </dd>
+        </div>
+        <div class={row}>
+          <dt class="text-gray-600 dark:text-gray-400">
+            PERKESO majikan
+            <span
+              id="socso-kind"
+              class="block text-xs/5 text-gray-500"
+            ></span>
+          </dt>
+          <dd id="epf-socso-employer" class="font-medium">
+            -
+          </dd>
+        </div>
+        <div class={row}>
+          <dt class="text-gray-600 dark:text-gray-400">
+            PERKESO pekerja
+            <span
+              id="socso-skbbk"
+              class="block text-xs/5 text-gray-500"
+            ></span>
+          </dt>
+          <dd id="epf-socso-employee" class="font-medium">
+            -
+          </dd>
+        </div>
+        <div class={row}>
+          <dt class="text-gray-600 dark:text-gray-400">
+            SIP majikan / pekerja
+            <span id="eis-note" class="block text-xs/5 text-gray-500"></span>
+          </dt>
+          <dd id="epf-eis" class="font-medium">
+            -
+          </dd>
+        </div>
+        <div class={row} data-split>
+          <dt class="text-gray-600 dark:text-gray-400">
+            Gaji bersih
+            <span class="block text-xs/5 text-gray-500">
+              gaji + bonus, selepas KWSP, PCB, zakat, PERKESO dan SIP pekerja
+            </span>
+          </dt>
+          <dd
+            id="epf-net"
+            class="text-2xl font-medium tracking-tight text-gray-950 dark:text-white"
+          >
+            -
+          </dd>
+        </div>
+      </dl>
+      <p
+        id="epf-note-f"
+        hidden
+        class="mx-2 mt-3 text-sm/6 text-gray-600 dark:text-gray-400"
+      >
+        Bahagian F: 2% majikan + 2% pekerja, jumlah dibundarkan ke ringgit
+        seterusnya. Cara pembundaran itu dibahagi antara majikan dan pekerja
+        belum disahkan dengan KWSP, jadi hanya jumlah dipaparkan.
+      </p>
+      <details class="mx-2 mt-4 text-sm/6">
+        <summary class="cursor-pointer font-medium">Cara PCB dikira</summary>
+        <p
+          id="mtd-method"
+          class="mt-2 text-gray-600 tabular-nums dark:text-gray-400"
+        >
+          -
+        </p>
+      </details>
+    </div>
+
+    <div class="line-y mt-6">
+      <p class="mx-2 text-sm/6 text-gray-600 dark:text-gray-400">
+        Sumber:{" "}
+        <a
+          href={EPF_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link"
+        >
+          Jadual Ketiga KWSP
+        </a>
+        , berkuat kuasa bagi gaji Oktober 2025 dan seterusnya. Gaji sehingga
+        RM20,000 ikut jadual julat gaji; atas RM20,000 ikut peratus, dibundarkan
+        ke ringgit seterusnya. PCB mengikut{" "}
+        <a
+          href={MTD_2026.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link"
+        >
+          spesifikasi PCB {MTD_2026.year} LHDN
+        </a>{" "}
+        (gaji sama setiap bulan dari Januari). Semak dengan{" "}
+        <a
+          href={LHDN_CALC_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link"
+        >
+          kalkulator PCB LHDN
+        </a>
+        . PERKESO dan SIP ikut{" "}
+        <a
+          href={SOCSO_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="link"
+        >
+          jadual caruman PERKESO
+        </a>{" "}
+        (had siling gaji RM6,000; bonus tahunan bukan gaji bagi PERKESO dan
+        SIP); syer pekerja Skim LINDUNG 24 Jam (0.75%) bermula gaji Jun 2026.
+        Bonus: KWSP atas gaji + bonus; PCB ikut formula saraan tambahan LHDN
+        (dengan anggapan tiada bonus dalam bulan sebelum ini). Umur 60 ke atas
+        dan pekerja asing: Jenis Kedua (bencana pekerjaan), tanpa SIP.
+      </p>
+    </div>
+
+    <div class="line-y mt-6">
+      <Disclaimer
+        copied
+        class="mx-2"
+        sources={[
+          { name: "KWSP (Jadual Ketiga)", href: EPF_URL },
+          {
+            name: `LHDN (spesifikasi PCB ${MTD_2026.year})`,
+            href: MTD_2026.url,
+          },
+          {
+            name: "PERKESO (kadar caruman Akta 4 dan Akta 800)",
+            href: SOCSO_URL,
+          },
+        ]}
+      >
+        <Fragment
+          set:html={`Ini <strong>bukan nasihat kewangan atau cukai</strong>. Potongan sebenar mengikut sistem gaji majikan anda.`}
+        />
+      </Disclaimer>
+    </div>
+    <div class="mb-16 sm:mb-46"></div>
+  </div>
+</PublicLayout>
+
+<script>
+  import { contribution, type StatusEpf } from "../lib/epf";
+  import { mtd, mtdNonResident, type Category } from "../lib/mtd";
+  import { socso } from "../lib/socso";
+  import { rm } from "../lib/money";
+  import {
+    loadState,
+    pickOption,
+    saveState,
+    type CalcState,
+  } from "../lib/calc-state";
+
+  const KEY = "salary";
+  const CHILDREN = ["regular", "ipt", "oku", "okuipt"] as const;
+  const NAMES = [
+    "salary",
+    "bonus",
+    "tp1",
+    "status",
+    "age60",
+    "month",
+    "resident",
+    "category",
+    ...CHILDREN.map((a) => `child-${a}`),
+    "oku",
+    "spouse-oku",
+    "zakat",
+  ];
+  // Default month = this month in Malaysia.
+  const thisMonth = () =>
+    String(new Date(Date.now() + 8 * 3600_000).getUTCMonth() + 1);
+
+  const initEpf = () => {
+    const form = document.getElementById("epf");
+    if (!form || form.dataset.bound === "1") return;
+    form.dataset.bound = "1";
+    const salary = document.getElementById("epf-salary") as HTMLInputElement;
+    const status = document.getElementById("epf-status") as HTMLSelectElement;
+    const age60 = document.getElementById("epf-age60") as HTMLInputElement;
+    const error = document.getElementById("epf-error")!;
+    const noteF = document.getElementById("epf-note-f")!;
+    const el = <T extends HTMLElement = HTMLInputElement>(id: string) =>
+      document.getElementById(`mtd-${id}`) as T;
+    const month = el<HTMLSelectElement>("month");
+    const category = el<HTMLSelectElement>("category");
+    const residentEl = el("resident");
+    const child = Object.fromEntries(
+      CHILDREN.map((a) => [a, el(`child-${a}`)]),
+    ) as Record<(typeof CHILDREN)[number], HTMLInputElement>;
+    const oku = el("oku");
+    const spouseOku = el("spouse-oku");
+    const zakat = el("zakat");
+    const cara = el("method");
+    // Whole children 0-20 / zakat RM0-100,000; anything else counts as 0 (the field shows what was typed).
+    const count = (i: HTMLInputElement) =>
+      Number.isInteger(i.valueAsNumber) &&
+      i.valueAsNumber >= 0 &&
+      i.valueAsNumber <= 20
+        ? i.valueAsNumber
+        : 0;
+    const bonus = document.getElementById("epf-bonus") as HTMLInputElement;
+    const tp1 = el("tp1");
+    const amount = (i: HTMLInputElement, max: number) =>
+      Number.isFinite(i.valueAsNumber) &&
+      i.valueAsNumber >= 0 &&
+      i.valueAsNumber <= max
+        ? Math.round(i.valueAsNumber * 100)
+        : 0;
+    const zakatSen = () =>
+      Number.isFinite(zakat.valueAsNumber) &&
+      zakat.valueAsNumber >= 0 &&
+      zakat.valueAsNumber <= 100_000
+        ? Math.round(zakat.valueAsNumber * 100)
+        : 0;
+    const out = (id: string, text: string) =>
+      (document.getElementById(`epf-${id}`)!.textContent = text);
+
+    const update = () => {
+      const n = salary.valueAsNumber;
+      const ok = Number.isFinite(n) && n >= 0 && n <= 1_000_000;
+      error.textContent =
+        ok || salary.value === ""
+          ? ""
+          : "Masukkan gaji antara RM0 dan RM1,000,000.";
+      const resident = residentEl.checked;
+      const cat = Number(category.value) as Category;
+      document
+        .querySelectorAll<HTMLElement>("[data-resident]")
+        .forEach((e) => (e.hidden = !resident));
+      document
+        .querySelectorAll<HTMLElement>("[data-anak]")
+        .forEach((e) => (e.hidden = !resident || cat === 1));
+      document
+        .querySelectorAll<HTMLElement>("[data-pasangan]")
+        .forEach((e) => (e.hidden = !resident || cat !== 2));
+      if (!ok) {
+        cara.textContent = "-";
+        ["socso-kind", "socso-skbbk", "eis-note"].forEach(
+          (id) => (document.getElementById(id)!.textContent = ""),
+        );
+        document.getElementById("mtd-bonus-row")!.hidden = true;
+        return [
+          "share",
+          "employer",
+          "employee",
+          "total",
+          "mtd",
+          "mtd-bonus",
+          "zakat",
+          "socso-employer",
+          "socso-employee",
+          "eis",
+          "net",
+        ].forEach((id) => out(id, "-"));
+      }
+      const sen = Math.round(n * 100);
+      const bonusSen = amount(bonus, 10_000_000);
+      const m = Number(month.value);
+      // KWSP on wage + bonus (Part A 13% note inside caruman); the bonus's own EPF is the difference.
+      const regular = contribution(
+        sen,
+        status.value as StatusEpf,
+        age60.checked,
+      );
+      const r = contribution(
+        sen + bonusSen,
+        status.value as StatusEpf,
+        age60.checked,
+        sen,
+      );
+      const f = r.share === "F";
+      out("share", `Bahagian ${r.share}`);
+      out("employer", rm(r.employer));
+      out("employee", rm(r.employee));
+      out("total", rm(r.total));
+      const z = zakatSen();
+      let mtdSen: number;
+      let mtdBonusSen = 0;
+      if (resident) {
+        const p = mtd({
+          salarySen: sen,
+          epfSen: regular.employee,
+          month: m,
+          lpSen: Array.from({ length: m }, (_, i) =>
+            i === m - 1 ? amount(tp1, 1_000_000) : 0,
+          ),
+          bonus: bonusSen
+            ? { salarySen: bonusSen, epfSen: r.employee - regular.employee }
+            : undefined,
+          category: cat,
+          child:
+            cat === 1
+              ? {}
+              : {
+                  regular: count(child.regular),
+                  ipt: count(child.ipt),
+                  oku: count(child.oku),
+                  okuIpt: count(child.okuipt),
+                },
+          oku: oku.checked,
+          spouseOku: cat === 2 && spouseOku.checked,
+          zakatSen: z,
+        });
+        mtdSen = p.mtdSen;
+        mtdBonusSen = p.extra?.mtdBonus ?? 0;
+        cara.textContent =
+          `Pendapatan bercukai setahun P = ${rm(p.P)} (gaji tolak KWSP layak, had RM4,000 setahun, tolak pelepasan${p.LP ? ` dan TP1 ${rm(p.LP)}` : ""}). ` +
+          (p.R
+            ? `Cukai setahun = (P − ${rm(p.M)}) × ${p.R}% ${p.B < 0 ? "−" : "+"} ${rm(Math.abs(p.B))} = ${rm(p.yearlyTax)}. `
+            : "P tidak melebihi RM5,000: tiada cukai. ") +
+          `Ditolak PCB yang sudah dibayar sebelum bulan ini (${rm(p.X)}) dan zakat (${rm(p.Z)}), dibahagi ${p.n + 1} bulan berbaki, dibundarkan naik ke 5 sen = ${rm(p.mtdBeforeZakat)}` +
+          (z ? `, tolak zakat bulan ini = ${rm(p.mtdSen)}.` : ".") +
+          (p.mtdBeforeZakat === 0 && p.yearlyTax > 0
+            ? " PCB bawah RM10 tidak dipotong."
+            : "") +
+          (p.extra
+            ? ` Bonus: P dengan bonus = ${rm(p.extra.P)}, cukai setahun ${rm(p.extra.yearlyTax)}, tolak PCB gaji biasa setahun ` +
+              `${rm(p.extra.yearly)}${p.Z ? ` dan zakat ${rm(p.Z)}` : ""} = PCB bonus ${rm(p.extra.mtdBonus)}; jumlah PCB bulan ini ${rm(p.mtdSen)}.`
+            : "");
+      } else {
+        mtdSen = Math.max(mtdNonResident(sen + bonusSen) - z, 0);
+        mtdBonusSen = bonusSen
+          ? mtdNonResident(sen + bonusSen) - mtdNonResident(sen)
+          : 0;
+        cara.textContent =
+          "Bukan pemastautin: 30% daripada gaji" +
+          (bonusSen ? " dan bonus" : "") +
+          ", tanpa pelepasan" +
+          (z ? ", tolak zakat." : ".");
+      }
+      out("mtd", rm(mtdSen));
+      document.getElementById("mtd-bonus-row")!.hidden = !bonusSen;
+      out(
+        "mtd-bonus",
+        bonusSen
+          ? `${rm(mtdBonusSen)} (baki bonus ${rm(bonusSen - (r.employee - regular.employee) - mtdBonusSen)})`
+          : "-",
+      );
+      out("zakat", rm(z));
+      const ps = socso(sen, status.value as StatusEpf, age60.checked, m); // bonus is not SOCSO/EIS wages
+      out("socso-employer", rm(ps.employer));
+      out("socso-employee", rm(ps.employee));
+      out(
+        "eis",
+        ps.sipEligible
+          ? `${rm(ps.sipEmployer)} / ${rm(ps.sipEmployee)}`
+          : "Tidak layak",
+      );
+      document.getElementById("socso-kind")!.textContent =
+        ps.kind === "first"
+          ? "Jenis Pertama: bencana pekerjaan dan invalidity"
+          : "Jenis Kedua: bencana pekerjaan";
+      document.getElementById("socso-skbbk")!.textContent = ps.skbbk
+        ? `termasuk LINDUNG 24 Jam ${rm(ps.skbbk)}`
+        : "";
+      document.getElementById("eis-note")!.textContent = ps.sipEligible
+        ? ""
+        : "warganegara dan PR bawah 60 tahun sahaja";
+      out(
+        "net",
+        rm(
+          sen +
+            bonusSen -
+            r.employee -
+            mtdSen -
+            z -
+            ps.employee -
+            ps.sipEmployee,
+        ),
+      );
+      document
+        .querySelectorAll<HTMLElement>("[data-split]")
+        .forEach((el) => (el.hidden = f));
+      noteF.hidden = !f;
+    };
+    const read = (): CalcState => ({
+      salary: salary.value,
+      bonus: bonus.value === "0" ? "" : bonus.value,
+      tp1: tp1.value === "0" ? "" : tp1.value,
+      status: status.value,
+      age60: age60.checked ? "1" : "",
+      month: month.value,
+      resident: residentEl.checked ? "" : "0", // resident is the default, so only "no" is kept
+      category: category.value,
+      ...Object.fromEntries(
+        CHILDREN.map((a) => [
+          `child-${a}`,
+          child[a].value === "0" ? "" : child[a].value,
+        ]),
+      ),
+      oku: oku.checked ? "1" : "",
+      "spouse-oku": spouseOku.checked ? "1" : "",
+      zakat: zakat.value === "0" ? "" : zakat.value,
+    });
+    // Same range as update(); anything else is ignored and the field keeps its value.
+    const apply = (s: CalcState) => {
+      const n = Number(s.salary);
+      if (s.salary?.trim() && Number.isFinite(n) && n >= 0 && n <= 1_000_000)
+        salary.value = String(n);
+      pickOption(status, s.status);
+      if (s.age60 === "1" || s.age60 === "") age60.checked = s.age60 === "1";
+      pickOption(month, s.month);
+      pickOption(category, s.category);
+      residentEl.checked = s.resident !== "0";
+      for (const a of CHILDREN) {
+        const v = Number(s[`child-${a}`] || 0);
+        child[a].value = String(
+          Number.isInteger(v) && v >= 0 && v <= 20 ? v : 0,
+        );
+      }
+      oku.checked = s.oku === "1";
+      spouseOku.checked = s["spouse-oku"] === "1";
+      const bv = Number(s.bonus || 0);
+      bonus.value = String(
+        Number.isFinite(bv) && bv >= 0 && bv <= 10_000_000 ? bv : 0,
+      );
+      const tv = Number(s.tp1 || 0);
+      tp1.value = String(
+        Number.isFinite(tv) && tv >= 0 && tv <= 1_000_000 ? tv : 0,
+      );
+      const zv = Number(s.zakat || 0);
+      zakat.value = String(
+        Number.isFinite(zv) && zv >= 0 && zv <= 100_000 ? zv : 0,
+      );
+    };
+    pickOption(month, thisMonth());
+    const defaults = { ...read(), age60: "" };
+    const saved = loadState(KEY, NAMES);
+    if (saved) {
+      apply({ age60: "", ...saved });
+      saveState(KEY, NAMES, read());
+    }
+    const changed = () => {
+      update();
+      saveState(KEY, NAMES, read());
+    };
+    salary.addEventListener("input", changed);
+    for (const e of [
+      status,
+      age60,
+      month,
+      category,
+      residentEl,
+      oku,
+      spouseOku,
+    ])
+      e.addEventListener("change", changed);
+    for (const e of [...Object.values(child), zakat, bonus, tp1])
+      e.addEventListener("input", changed);
+    form.querySelector("[data-reset]")!.addEventListener("click", () => {
+      apply(defaults);
+      saveState(KEY, NAMES, null);
+      update();
+    });
+    form.addEventListener("submit", (e) => e.preventDefault());
+    update();
+  };
+  initEpf();
+  document.addEventListener("astro:page-load", initEpf);
+</script>

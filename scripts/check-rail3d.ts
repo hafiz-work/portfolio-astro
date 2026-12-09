@@ -1,5 +1,5 @@
-// bun scripts/check-rail3d.ts - the 3D network file (public/data/pengangkutan-awam/rel3d.json),
-// produced by scripts/pengangkutan-awam/shapes3d.py.
+// bun scripts/check-rail3d.ts - the 3D network file (public/data/public-transport/rel3d.json),
+// produced by scripts/public-transport/shapes3d.py.
 //
 // Five assertions catch nearly every real breakage: a mismatched parallel array, an unsorted
 // distance list, a tunnel range outside the path, a stop id that is not on its line, and a
@@ -36,7 +36,7 @@ type Net = {
   lines: Line[];
 };
 
-const url = new URL("../public/data/pengangkutan-awam/rel3d.json", import.meta.url);
+const url = new URL("../public/data/public-transport/rel3d.json", import.meta.url);
 const net = (await Bun.file(url).json()) as Net;
 
 // ---------------------------------------------------------------- shape of the file
@@ -203,9 +203,9 @@ console.log(
 // draw it once - Sri Petaling as the guest over ~8.5 km each way; a line with no shared running
 // (Kelana Jaya) has no guest run.
 {
-  const { loadNetwork } = await import("../src/components/pengangkutan-awam/rail3d/network.ts");
-  const { trackRuns } = await import("../src/components/pengangkutan-awam/rail3d/build.ts");
-  const raw = await Bun.file(new URL("../public/data/pengangkutan-awam/rel3d.json", import.meta.url)).text();
+  const { loadNetwork } = await import("../src/components/public-transport/rail3d/network.ts");
+  const { trackRuns } = await import("../src/components/public-transport/rail3d/build.ts");
+  const raw = await Bun.file(new URL("../public/data/public-transport/rel3d.json", import.meta.url)).text();
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async () => new Response(raw)) as unknown as typeof fetch;
   const loaded = await loadNetwork();
@@ -228,7 +228,7 @@ console.log(
 // Tunnels (network.ts trackOff): the two tracks sit TRACK_OFF from the centre on viaduct and spread to
 // BORE_HALF inside a bore, so two 3.4 m bores side by side do not overlap.
 {
-  const { trackOff, TRACK_OFF, BORE_HALF } = await import("../src/components/pengangkutan-awam/rail3d/network.ts");
+  const { trackOff, TRACK_OFF, BORE_HALF } = await import("../src/components/public-transport/rail3d/network.ts");
   const tun: [number, number][] = [[1000, 2000]];
   expect(trackOff(tun, 0)).toBe(TRACK_OFF);
   expect(trackOff(tun, 1500)).toBe(BORE_HALF);
@@ -243,9 +243,9 @@ console.log(
 // Shared-track phase (trains.ts PHASE): Sri Petaling trains must not sit on Ampang ones heading the
 // same way. Before the phase there were 10k overlaps a day; allow a small remainder at the junction.
 {
-  const { loadNetwork, pointAlong } = await import("../src/components/pengangkutan-awam/rail3d/network.ts");
-  const { trainsAt } = await import("../src/components/pengangkutan-awam/rail3d/trains.ts");
-  const raw = await Bun.file(new URL("../public/data/pengangkutan-awam/rel3d.json", import.meta.url)).text();
+  const { loadNetwork, pointAlong } = await import("../src/components/public-transport/rail3d/network.ts");
+  const { trainsAt } = await import("../src/components/public-transport/rail3d/trains.ts");
+  const raw = await Bun.file(new URL("../public/data/public-transport/rel3d.json", import.meta.url)).text();
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async () => new Response(raw)) as unknown as typeof fetch;
   const loaded = await loadNetwork();
@@ -270,7 +270,7 @@ console.log(
 // roof never rolls sideways, whichever way the ramp turns.
 {
   const THREE = await import("three");
-  const { carRotation } = await import("../src/components/pengangkutan-awam/rail3d/cars.ts");
+  const { carRotation } = await import("../src/components/public-transport/rail3d/cars.ts");
   for (const [dx, dy, dz] of [[1, 0, 0], [0, 0.1, 1], [-1, -0.08, 0.3], [0.5, 0.05, -2]]) {
     const q = new THREE.Quaternion().setFromEuler(carRotation(dx, dy, dz));
     const len = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
@@ -286,7 +286,7 @@ console.log(
 // 15 m of the exact mercator position, and within the tangent plane's curvature (~100 m) on the
 // sphere; a sign or axis mistake is tens of km.
 {
-  const { globeMatrix, mercatorMatrix, mercX, mercY, toLngLat } = await import("../src/components/pengangkutan-awam/rail3d/geo.ts");
+  const { globeMatrix, mercatorMatrix, mercX, mercY, toLngLat } = await import("../src/components/public-transport/rail3d/geo.ts");
   const o = { lat: 3.1478, lng: 101.6953, mPerDegLat: 110574, mPerDegLon: 111152 };
   const apply = (m: number[], [x, y, z]: number[]) => [0, 1, 2].map((r) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]);
   const R = 6371008.8;
@@ -311,7 +311,7 @@ console.log(
 
 // A bus shelter sits on the left of travel (Malaysia drives on the left), wall further out than the roof.
 {
-  const { shelter } = await import("../src/components/pengangkutan-awam/rail3d/geo.ts");
+  const { shelter } = await import("../src/components/public-transport/rail3d/geo.ts");
   const mid = (ring: [number, number][]) => ring.slice(0, 4).reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]);
   // Heading north: left = west (smaller lng).
   const [roof, wall] = shelter([101.7, 3.15, "x", 0]);
@@ -329,7 +329,7 @@ console.log(
 
 // Buses on their route line (bus-path.ts).
 {
-  const { snap, pathLength, pointAt } = await import("../src/components/pengangkutan-awam/bus-path.ts");
+  const { snap, pathLength, pointAt } = await import("../src/components/public-transport/bus-path.ts");
   // An out-and-back road: east along lat 3.15000, back west along lat 3.15020 (~22 m north).
   const out: [number, number][] = [[101.70, 3.15], [101.71, 3.15]];
   const back: [number, number][] = [[101.71, 3.1502], [101.70, 3.1502]];
