@@ -36,7 +36,7 @@ Each has its own `<script>` that calls a `setup*()` on load and re-registers on 
 - `DataTable` (admin), `AccountDataTable` (account) - TanStack tables.
 
 ## Maps
-- `map.tsx` - MapLibre primitives (Map, markers, popups, controls, routes, polygons); CARTO tiles, follows the
+- `map.tsx` - MapLibre primitives (Map, markers, popups, controls - `home` adds a back-to-start button, routes, polygons); CARTO tiles, follows the
   site theme; popups draw their own themed card (MapLibre's white frame is reset in `index.css`); the loader is a
   pulsing gray skeleton.
 - `MapThemeToggle.tsx` - `useMapTheme()` + the Auto/Light/Dark pill (`MAP_PILL` = the floating map button look):

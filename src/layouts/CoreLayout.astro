@@ -3,6 +3,7 @@
 import themeInit from "../scripts/inline/theme-init.js?raw";
 import "../styles/index.css";
 import { ClientRouter } from "astro:transitions";
+import { APPS } from "../data/showcase-apps";
 
 interface Props {
   title?: string;
@@ -38,10 +39,13 @@ const canonicalURL = new URL(
   siteOrigin,
 );
 const socialImageURL = new URL(image, siteOrigin);
+// Showcase apps are written in Malay: tell search engines and share cards so.
+const path = Astro.url.pathname;
+const malay = path === "/disclaimer" || APPS.some((a) => path === a.href || path.startsWith(`${a.href}/`));
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang={malay ? "ms" : "en"}>
   <head>
     <meta charset="UTF-8" />
     <meta name="description" content={description} />
@@ -55,7 +59,7 @@ const socialImageURL = new URL(image, siteOrigin);
     <!-- Open Graph -->
     <meta property="og:type" content={type} />
     <meta property="og:site_name" content="Hafiz Bahtiar" />
-    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale" content={malay ? "ms_MY" : "en_US"} />
     <meta property="og:url" content={canonicalURL} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
