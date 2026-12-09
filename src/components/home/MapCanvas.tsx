@@ -271,7 +271,7 @@ const MapCanvas = ({
         className="h-full w-full"
         onLoad={handleMapLoad}
       >
-        <MapControls position="bottom-right" showZoom={true} showLocate={true} />
+        <MapControls position="bottom-right" showZoom showLocate home={{ center: centerState, zoom }} />
 
         {showBoundary && (
           <MapPolygon

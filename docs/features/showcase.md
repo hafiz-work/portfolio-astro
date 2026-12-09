@@ -73,6 +73,9 @@ fallbacks; cheap to run.
 - Routes, params and values are English. The old Malay URLs (`/waktu-solat/paparan?jam=12`…) 301 to the
   English ones through `src/lib/legacy-urls.ts` (`PATHS`, `PARAMS`, `VALUES`; run by `src/middleware.ts`). A
   renamed route or param adds its old name there.
+- An `APPS` entry (`src/data/showcase-apps.ts`) also drives SEO: `CoreLayout` marks its route and sub-routes
+  `lang="ms"` / `og:locale` `ms_MY`, and `/llms.txt` (`src/pages/llms.txt.ts`, for AI search) lists every
+  ungated app with its description.
 
 ## Next
 New app ideas: `IDEA.md`.

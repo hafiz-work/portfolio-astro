@@ -23,7 +23,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 // Vite emit a self-contained chunk, since the dist worker imports a sibling.
 import mapLibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { createPortal } from "react-dom";
-import { Loader2, Locate, MapPin, Maximize, Minus, Plus, X } from "lucide-react";
+import { House, Loader2, Locate, MapPin, Maximize, Minus, Plus, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
@@ -570,8 +570,8 @@ function DefaultMarkerIcon() {
 /** Control labels; `lang="ms"` for Malay pages (like MapThemeToggle). */
 type MapLang = "en" | "ms";
 const MAP_LABELS = {
-  en: { close: "Close popup", zoomIn: "Zoom in", zoomOut: "Zoom out", locate: "Find my location", fullscreen: "Toggle fullscreen", north: "Reset bearing to north" },
-  ms: { close: "Tutup", zoomIn: "Zum masuk", zoomOut: "Zum keluar", locate: "Cari lokasi saya", fullscreen: "Skrin penuh", north: "Hadap utara semula" },
+  en: { close: "Close popup", zoomIn: "Zoom in", zoomOut: "Zoom out", locate: "Find my location", home: "Back to start", fullscreen: "Toggle fullscreen", north: "Reset bearing to north" },
+  ms: { close: "Tutup", zoomIn: "Zum masuk", zoomOut: "Zum keluar", locate: "Cari lokasi saya", home: "Kembali ke asal", fullscreen: "Skrin penuh", north: "Hadap utara semula" },
 } as const;
 
 type MarkerPopupProps = {
@@ -781,6 +781,8 @@ type MapControlsProps = {
   className?: string;
   /** Callback with user coordinates when located */
   onLocate?: (coords: { longitude: number; latitude: number }) => void;
+  /** Adds a button that flies back to this view */
+  home?: { center: [number, number]; zoom: number };
   lang?: MapLang;
 };
 
@@ -849,6 +851,7 @@ function MapControls({
   showFullscreen = false,
   className,
   onLocate,
+  home,
   lang = "en",
 }: MapControlsProps) {
   const { map } = useMap();
@@ -894,7 +897,9 @@ function MapControls({
   return (
     <div
       className={cn(
+        // items-*: the locate error must not stretch the buttons to its width
         "absolute z-10 flex flex-col gap-1.5",
+        position.endsWith("right") ? "items-end" : "items-start",
         positionClasses[position],
         className
       )}
@@ -906,6 +911,16 @@ function MapControls({
           </ControlButton>
           <ControlButton onClick={handleZoomOut} label={t.zoomOut}>
             <Minus className="size-4" />
+          </ControlButton>
+        </ControlGroup>
+      )}
+      {home && (
+        <ControlGroup>
+          <ControlButton
+            onClick={() => map?.flyTo({ ...home, duration: 1200 })}
+            label={t.home}
+          >
+            <House className="size-4" />
           </ControlButton>
         </ControlGroup>
       )}
