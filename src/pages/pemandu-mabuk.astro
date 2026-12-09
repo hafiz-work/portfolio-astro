@@ -4,16 +4,16 @@ import BackLink from "../components/ui/BackLink.astro";
 import Alert from "../components/ui/Alert.astro";
 import TechHeading from "../components/layout/TechHeading.astro";
 import PublicLayout from "../layouts/PublicLayout.astro";
-import { drunkDriversService } from "../lib/crime";
+import { crimeCasesService } from "../lib/crime-cases";
 import { CONTACT_EMAIL } from "../lib/constants";
-import type { PublicDrunkDriver } from "../types/crime";
+import type { PublicCrimePerson } from "../types/crime-cases";
 
 // Owner switch `crime_drunk_drivers` off = the API answers 404 = this page is a 404 too.
-// The API sends only name, IC mask, conviction date and source (services/crime-drunk-drivers.ts).
-let list: PublicDrunkDriver[] | null = null;
+// The API sends only name, IC mask, conviction date, the convicted charges and non-court sources (services/crime-cases.ts publicList).
+let list: PublicCrimePerson[] | null = null;
 let failed = false;
 try {
-  list = await drunkDriversService.getPublic();
+  list = await crimeCasesService.getPublic("drunk_driving");
 } catch {
   failed = true;
 }
@@ -74,6 +74,16 @@ const date = (iso: string) =>
                 <p class="text-lg font-medium text-gray-950 dark:text-white">
                   {p.name}
                 </p>
+                {p.charges.length > 0 && (
+                  <p class="text-sm text-gray-600 dark:text-gray-400">
+                    {p.charges
+                      .map(
+                        (c) =>
+                          `${c.section ? `Seksyen ${c.section} ` : ""}${c.law}`,
+                      )
+                      .join("; ")}
+                  </p>
+                )}
                 {p.ic && (
                   <p class="font-mono text-sm text-gray-500 dark:text-gray-400">
                     <span class="sr-only">Nombor IC disembunyikan: </span>

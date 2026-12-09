@@ -9,7 +9,7 @@ export const CHAT_MODULES: ChatModuleClient[] = [
     examples: ["Apa yang baru di laman?", "Projek mana yang belum ada skill?", "Ada mesej hubungan baru?"],
   },
   {
-    id: "portfolio.crime_drunk_drivers", slug: "drunk-drivers", label: "Pemandu mabuk", home: "/admin/crime/drunk-drivers",
+    id: "portfolio.crime_drunk_drivers", slug: "drunk-drivers", label: "Pemandu mabuk", home: "/admin/crime/cases",
     examples: ["Senaraikan kes yang belum diterbitkan", "Ada perkembangan terbaru kes Low Kean Peng?", "Buat rekod baru daripada pautan ini: https://..."],
   },
   {

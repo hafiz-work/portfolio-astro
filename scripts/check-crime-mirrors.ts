@@ -6,6 +6,8 @@ import * as api from "../../hono-workers/src/utils/mykad";
 import { addMonths, isSafeSourceUrl } from "../src/lib/crime";
 import { addMonths as apiAddMonths } from "../../hono-workers/src/services/crime-drunk-drivers";
 import { isSafeSourceUrl as apiSafeUrl } from "../../hono-workers/src/validators/crime";
+import { CATEGORIES } from "../src/lib/crime-cases";
+import { CRIME_CATEGORIES } from "../../hono-workers/src/services/crime-categories";
 
 const today = new Date("2026-10-25");
 const ics = ["900101145678", "900101-14-5678", "050315101234", "261024101234", "270101101234", "901332145678", "900230145678", "abc"];
@@ -25,4 +27,14 @@ for (const u of urls) expect(isSafeSourceUrl(u), u).toBe(apiSafeUrl(u));
 expect(isSafeSourceUrl("http://news.example/a")).toBe(false);
 for (const [from, n] of [["2026-03-04", 60], ["2026-01-31", 1], ["2024-01-31", 1], ["2026-11-15", 2], ["2026-05-31", 0]] as const)
   expect(addMonths(from, n)).toBe(apiAddMonths(from, n));
-console.log("check-crime-mirrors: form IC/age preview and link check match the API");
+// Case form fields (lib/crime-cases.ts CATEGORIES) = the API's categories and fact specs (services/crime-categories.ts).
+expect(Object.keys(CATEGORIES).sort()).toEqual(Object.keys(CRIME_CATEGORIES).sort());
+for (const [code, api] of Object.entries(CRIME_CATEGORIES)) {
+  for (const side of ["caseFacts", "chargeFacts"] as const) {
+    const ui = CATEGORIES[code][side];
+    const specs = api[side] as Record<string, { type: string; values?: readonly string[] }>;
+    expect(ui.map((f) => [f.key, f.type]), `${code}.${side}`).toEqual(Object.entries(specs).map(([k, s]) => [k, s.type]));
+    for (const f of ui) if (f.type === "enum") expect(f.options.map((o) => o.value), `${code}.${f.key}`).toEqual([...specs[f.key].values!]);
+  }
+}
+console.log("check-crime-mirrors: form IC/age preview, link check and case form fields match the API");

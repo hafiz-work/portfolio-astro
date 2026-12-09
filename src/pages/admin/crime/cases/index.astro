@@ -1,0 +1,34 @@
+---
+import { MessageSquare, Plus } from "lucide-react";
+import PrivateLayout from "../../../../layouts/PrivateLayout.astro";
+import AdminPageHeader from "../../../../components/admin/AdminPageHeader.astro";
+import { CasesTable } from "../../../../components/admin/crime/CasesTable";
+---
+
+<PrivateLayout title="Crime Cases">
+  <div class="space-y-6">
+    <AdminPageHeader
+      title="Crime Cases"
+      description="Every case with its people, charges per accused and appeals. Only a named accused with a standing conviction in a published case appears on the category's public list (name, IC mask, conviction date, charge, sources). Turn a list on or off under System -> Showcase Modules."
+    >
+      <div slot="actions" class="flex flex-wrap gap-2">
+        <a
+          href="/admin/ai/chat/drunk-drivers"
+          class="admin-btn admin-btn-secondary"
+        >
+          <MessageSquare className="w-4 h-4" />
+          Chat (AI)
+        </a>
+        <a
+          href="/admin/crime/cases/edit?category=drunk_driving"
+          class="admin-btn admin-btn-primary"
+        >
+          <Plus className="w-4 h-4" />
+          New case
+        </a>
+      </div>
+    </AdminPageHeader>
+
+    <CasesTable client:only="react" />
+  </div>
+</PrivateLayout>
