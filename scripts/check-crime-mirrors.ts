@@ -4,7 +4,7 @@ import { expect } from "bun:test";
 import { ageOn, dobFromIc, isRealDate } from "../src/lib/mykad";
 import * as api from "../../hono-workers/src/utils/mykad";
 import { addMonths, isSafeSourceUrl } from "../src/lib/crime";
-import { addMonths as apiAddMonths } from "../../hono-workers/src/services/crime-drunk-drivers";
+import { addMonths as apiAddMonths } from "../../hono-workers/src/utils/months";
 import { isSafeSourceUrl as apiSafeUrl } from "../../hono-workers/src/validators/crime";
 import { CATEGORIES } from "../src/lib/crime-cases";
 import { CRIME_CATEGORIES } from "../../hono-workers/src/services/crime-categories";
