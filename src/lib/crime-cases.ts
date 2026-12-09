@@ -1,10 +1,30 @@
-import type { CaseBody, CaseDraft, CasePhoto, CrimeCase, CrimeCaseSummary, PublicCrimePerson } from "../types/crime-cases";
-import type { SourceImages } from "../types/crime";
+import type { CaseBody, CaseDraft, CasePhoto, CrimeCase, CrimeCaseSummary, PublicCrimePerson, SourceImages } from "../types/crime-cases";
 import { ApiClient, ApiError } from "./api-client";
 import { authService } from "./auth";
 import { API_BASE_URL } from "./config";
 
 const OWNER = "owner/crime/cases";
+
+/** Mirror of the API's addMonths (utils/months.ts): day clamped to the month's end. */
+export const addMonths = (from: string, months: number): string => {
+  const [y, m, d] = from.split("-").map(Number);
+  const end = new Date(Date.UTC(y, m - 1 + months + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, end))).toISOString().slice(0, 10);
+};
+
+/** Mirror of the API's isSafeSourceUrl (utils/safe-url.ts): https, a named host, no login in the link. */
+export const isSafeSourceUrl = (v: string) => {
+  if (!/^https:\/\/\S+$/i.test(v)) return false;
+  try {
+    const u = new URL(v);
+    return (
+      u.protocol === "https:" && !u.username && !u.password &&
+      /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(u.hostname) && !/^[\d.]+$/.test(u.hostname)
+    );
+  } catch {
+    return false;
+  }
+};
 
 /** One fact field of a category, for the form (labels + input type). Mirrors hono-workers services/crime-categories.ts. */
 export type FactField =

@@ -1,12 +1,11 @@
-// bun scripts/check-crime-mirrors.ts - drunk-driver form helpers mirror the API: src/lib/mykad.ts = hono-workers
-// src/utils/mykad.ts (IC -> date of birth -> age), isSafeSourceUrl = validators/crime.ts, addMonths = services/crime-drunk-drivers.ts.
+// bun scripts/check-crime-mirrors.ts - crime case form helpers mirror the API: src/lib/mykad.ts = hono-workers
+// src/utils/mykad.ts (IC -> date of birth -> age), isSafeSourceUrl = utils/safe-url.ts, addMonths = utils/months.ts.
 import { expect } from "bun:test";
 import { ageOn, dobFromIc, isRealDate } from "../src/lib/mykad";
 import * as api from "../../hono-workers/src/utils/mykad";
-import { addMonths, isSafeSourceUrl } from "../src/lib/crime";
+import { CATEGORIES, addMonths, isSafeSourceUrl } from "../src/lib/crime-cases";
 import { addMonths as apiAddMonths } from "../../hono-workers/src/utils/months";
-import { isSafeSourceUrl as apiSafeUrl } from "../../hono-workers/src/validators/crime";
-import { CATEGORIES } from "../src/lib/crime-cases";
+import { isSafeSourceUrl as apiSafeUrl } from "../../hono-workers/src/utils/safe-url";
 import { CRIME_CATEGORIES } from "../../hono-workers/src/services/crime-categories";
 
 const today = new Date("2026-10-25");

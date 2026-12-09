@@ -1,14 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ImageDown, Loader2, RotateCcw, Trash2 } from "lucide-react";
 import { ImageDropZone } from "../../ui/ImageDropZone";
-import { drunkDriversService, isSafeSourceUrl } from "../../../lib/crime";
+import { isSafeSourceUrl } from "../../../lib/crime-cases";
 import { compressImage, UPLOAD_TYPES } from "../../../lib/upload";
 import { confirmDialog, formatErrorMessage, showToast } from "../../../lib/admin-ui";
 
 const MAX_PHOTOS = 10; // API limit (services/crime-cases.ts)
 
 type Photo = { id: number; contentType: string; createdAt: string };
-/** The owner photo routes of one record type (drunk drivers today, crime cases since phase 4). */
+/** The owner photo routes the uploader talks to (crime cases: lib/crime-cases.ts). */
 export interface PhotoApi {
   photos(id: number): Promise<Photo[]>;
   uploadPhotos(id: number, files: File[]): Promise<Photo[]>;
@@ -17,38 +17,18 @@ export interface PhotoApi {
   sourceImages(urls: string[]): Promise<{ files: File[]; failed: { url: string; ok: boolean; error: string | null }[] }>;
 }
 
-// The old drunk-driver page (edit.astro): its record id arrives by `dd:saved`, its source links are its inputs.
-const drunkDriverApi: PhotoApi = {
-  photos: async (id) => (await drunkDriversService.getById(id))?.photos ?? [],
-  uploadPhotos: (id, files) => drunkDriversService.uploadPhotos(id, files),
-  removePhoto: (id, photoId) => drunkDriversService.removePhoto(id, photoId),
-  photoUrl: (id, photoId) => drunkDriversService.photoUrl(id, photoId),
-  sourceImages: (urls) => drunkDriversService.sourceImages(urls),
-};
-const pageSourceUrls = () => [...document.querySelectorAll<HTMLInputElement>("#dd-sources input")].map((i) => i.value);
 
 type Pending = { key: string; file: File; preview: string; state: "queued" | "uploading" | "failed"; error?: string };
 
 /**
- * Evidence photos for /admin/crime/drunk-drivers/edit (top of the page). Private: owner-only API route, never public.
- * A new record has no id yet - picked photos wait here (with previews) and upload when the page saves the record
- * (`dd:saved` event from the page script). One request per photo, so each tile shows its own state.
+ * Evidence photos of a crime case (CaseEditor.tsx, Photos tab). Private: owner-only API route, never public.
+ * A new case has no id yet - picked photos wait here (with previews) and upload once the editor passes the saved id.
+ * One request per photo, so each tile shows its own state.
  */
-export function EvidencePhotos(props: { api?: PhotoApi; id?: number | null; sourceUrls?: () => string[] }) {
-  const api = props.api ?? drunkDriverApi;
-  const sourceUrls = props.sourceUrls ?? pageSourceUrls;
-  const [ownId, setId] = useState<number | null>(() => Number(new URLSearchParams(location.search).get("id")) || null);
-  // Controlled (the case editor passes its id) or the old page's `dd:saved` event.
-  const id = props.id !== undefined ? props.id : ownId;
+export function EvidencePhotos({ api, id, sourceUrls }: { api: PhotoApi; id: number | null; sourceUrls: () => string[] }) {
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [pending, setPending] = useState<Pending[]>([]);
   const running = useRef(false);
-
-  useEffect(() => {
-    const onSaved = (e: Event) => setId((e as CustomEvent<{ id: number }>).detail.id);
-    window.addEventListener("dd:saved", onSaved);
-    return () => window.removeEventListener("dd:saved", onSaved);
-  }, []);
 
   useEffect(() => {
     if (!id) return;

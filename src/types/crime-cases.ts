@@ -159,3 +159,9 @@ export interface CaseDraft {
   search: { query: string; error: string | null } | null;
   model: string;
 }
+
+/** POST /owner/crime/cases/source-images - up to 5 photos read from the source pages (base64). */
+export interface SourceImages {
+  images: { url: string; source: string; contentType: string; data: string }[];
+  sources: { url: string; ok: boolean; error: string | null }[];
+}

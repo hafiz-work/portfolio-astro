@@ -1,15 +1,15 @@
-# Pemandu Mabuk - `/pemandu-mabuk`, admin `/admin/crime/drunk-drivers`
+# Pemandu Mabuk - `/pemandu-mabuk`, admin `/admin/crime/cases`
 
-Court-convicted drunk drivers, from the API (backend migration 045). A gated Showcase app.
+Court-convicted drunk drivers, from the API's crime cases (`GET /crime/cases?category=drunk_driving`). A gated Showcase app.
 
 ## Files
-`src/pages/pemandu-mabuk.astro`, `src/lib/crime.ts` (`isSafeSourceUrl`, `addMonths`), `src/lib/mykad.ts`, admin
-`src/pages/admin/crime/drunk-drivers/` (`DrunkDriversTable`, `EvidencePhotos`).
+`src/pages/pemandu-mabuk.astro`, `src/lib/crime-cases.ts` (service, `CATEGORIES` mirror, `isSafeSourceUrl`, `addMonths`),
+`src/lib/crime-case-draft.ts`, `src/lib/mykad.ts`, admin `src/pages/admin/crime/cases/` (`CasesTable`, `CaseEditor`, `EvidencePhotos`).
 
 ## Behaviour
 - Owner switch `crime_drunk_drivers` (`/admin/showcase-modules`, System group): off = the API 404s, the page
   rewrites to /404 and the showcase card stays hidden (`gate` in `APPS`; a HEAD probe unhides it).
-- Public sees name, IC mask, conviction date, source only; `noindex`.
+- Public sees name, IC mask, conviction date, law + section, non-court sources only; `noindex`.
 - Admin form previews date of birth (from the IC) and age with `mykad.ts`; `lastCheckedOn` uses `todayMY()`.
 
 ## Rules
@@ -19,4 +19,4 @@ Court-convicted drunk drivers, from the API (backend migration 045). A gated Sho
 - `mykad.ts`, `isSafeSourceUrl` and `addMonths` mirror the API's - change both together.
 
 ## Check
-`bun scripts/check-crime-mirrors.ts` (needs the `hono-workers` repo next to this one)
+`bun scripts/check-crime-mirrors.ts`, `bun scripts/check-crime-case-draft.ts` (both need the `hono-workers` repo next to this one)
