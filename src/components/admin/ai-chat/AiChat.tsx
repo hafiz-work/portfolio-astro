@@ -3,19 +3,19 @@ import { PanelLeft, RotateCcw, Sparkles, SquarePen } from "lucide-react";
 import { ApiError } from "../../../lib/api-client";
 import { confirmDialog, showToast } from "../../../lib/admin-ui";
 import {
-  RESULT_MAX, aiChatService, formatTokens, parseArgs,
-  type ChatChoice, type ChatMessage, type ChatOptions, type ChatSession, type ChatToolCall, type ToolAnswer,
+  aiChatService, callLabel, formatTokens,
+  type ChatChoice, type ChatMessage, type ChatOptions, type ChatSession, type ChatToolCall,
 } from "../../../lib/ai-chat";
-import { chatModuleBySlug } from "../../../lib/ai-chat-modules";
+import { CHAT_MODULES, chatModuleBySlug } from "../../../lib/ai-chat-modules";
 import { ChatComposer } from "./ChatComposer";
 import { ChatMessageRow, ThinkingRow } from "./ChatMessageRow";
 import { ChatSessionList } from "./ChatSessionList";
 import { ModelMenu } from "./ModelChoicePanel";
-import { ToolCallCard, type Preview } from "./ToolCallCard";
+import { ToolCallCard } from "./ToolCallCard";
 
-// The owner's admin AI chat - one component for every module (hono-workers docs/plans/ai/admin-chat.md). Chats are
-// saved on the server. After each reply: read tools run on their own, write tools show a card (old -> new) and wait
-// for Apply / Reject; once every open call has an answer they go back to the model together.
+// The owner's admin AI chat - one component for every module (hono-workers docs/plans/ai/owner-tools.md). Chats AND
+// tools are on the server: a message comes back with its reads already run and each write as a card; Apply / Reject
+// is sent to the server, which saves it and lets the model go on once every card of that reply is answered.
 
 type Chat = ChatSession & { module: string; messages: ChatMessage[] };
 interface Problem { text: string; resume: boolean }
@@ -39,15 +39,11 @@ export function AiChat({ slug }: { slug: string }) {
   const [started, setStarted] = useState(0);
   const [now, setNow] = useState(0);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [previews, setPreviews] = useState<Record<string, Preview>>({});
-  const [links, setLinks] = useState<Record<string, { label: string; href: string }>>({});
-  const [applying, setApplying] = useState<string | null>(null);
+  const [deciding, setDeciding] = useState<string | null>(null);
   const [showList, setShowList] = useState(false);
   const [denied, setDenied] = useState(false);
   const [options, setOptions] = useState<ChatOptions | null>(null);
   const [draftChoice, setDraftChoice] = useState<ChatChoice | null>(null); // a new chat's pick, sent when it is created
-  // The open calls of the last reply and the answers so far (a ref: answers arrive from async runs).
-  const round = useRef<{ chatId: string; ids: string[]; answers: Map<string, ToolAnswer> } | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
 
   const refreshList = async () => {
@@ -78,7 +74,7 @@ export function AiChat({ slug }: { slug: string }) {
 
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end" });
-  }, [chat?.messages.length, busy, Object.keys(previews).length]);
+  }, [chat?.messages.length, busy]);
 
   if (!module) return <p className="admin-help">Unknown chat module.</p>;
   if (denied) return <p className="admin-help">The AI chat is for the owner only.</p>;
@@ -90,68 +86,28 @@ export function AiChat({ slug }: { slug: string }) {
     return c;
   };
 
-  /** Run the open calls of the newest reply: reads now, writes as cards. */
-  const settle = async (c: Chat) => {
-    const last = c.messages.at(-1);
-    const open = last?.role === "assistant" ? last.toolCalls.filter((t) => t.status === "pending") : [];
-    round.current = open.length ? { chatId: c.id, ids: open.map((t) => t.id), answers: new Map() } : null;
-    await Promise.all(open.map(async (call) => {
-      const runner = module.tools[call.name];
-      const args = parseArgs(call.arguments);
-      if (!runner || runner.kind !== call.kind) return answer(call, "failed", `Unknown tool "${call.name}" - not run.`);
-      if (runner.kind === "read") {
-        try {
-          const out = await runner.run(args);
-          if (out.link) setLinks((l) => ({ ...l, [call.id]: out.link! }));
-          return answer(call, "done", out.content);
-        } catch (e) {
-          return answer(call, "failed", errorText(e));
-        }
-      }
-      try {
-        const p = await runner.preview!(args);
-        setPreviews((x) => ({ ...x, [call.id]: p }));
-      } catch (e) {
-        // Nothing to show (bad id, no change, a link the form refuses): the model hears why.
-        setPreviews((x) => ({ ...x, [call.id]: { error: errorText(e) } }));
-        answer(call, "failed", `Not proposed: ${errorText(e)}`);
-      }
-    }));
-  };
-
-  const answer = (call: ChatToolCall, status: ToolAnswer["status"], content: string, target?: string) => {
-    const r = round.current;
-    if (!r || !r.ids.includes(call.id) || r.answers.has(call.id)) return;
-    r.answers.set(call.id, { toolCallId: call.id, status, content: content.slice(0, RESULT_MAX), target: target ?? null });
-    if (r.answers.size === r.ids.length) {
-      round.current = null;
-      void send(r.chatId, { toolResults: [...r.answers.values()] });
-    }
-  };
-
-  const send = async (chatId: string, body: Parameters<typeof aiChatService.turn>[1]) => {
+  /** One server step (a message, resume, or a decision); then the whole chat is reloaded as the server has it. */
+  const send = async (chatId: string, step: () => Promise<unknown>) => {
     setBusy(true);
     setStarted(Date.now());
     setNow(Date.now());
     setProblem(null);
     try {
-      await aiChatService.turn(chatId, body);
+      await step();
     } catch (e) {
       const code = codeOf(e);
       if (code === "ai_busy" || code === "ai_failed" || code === "ai_unavailable")
-        setProblem({ text: code === "ai_unavailable" ? "AI is not configured." : "The AI did not answer.", resume: code !== "ai_unavailable" });
+        setProblem({ text: code === "ai_unavailable" ? "AI is not configured for this chat's provider." : "The AI did not answer.", resume: code !== "ai_unavailable" });
       else if (code === "ai_turn_over") setProblem({ text: "Too many steps for one message - send a new message to go on.", resume: false });
+      else if (code === "call_closed") showToast({ type: "error", title: "Already answered", message: "This change was answered elsewhere or has expired." });
       else setProblem({ text: errorText(e), resume: false });
     }
-    const c = await load(chatId).catch(() => null);
+    await load(chatId).catch(() => null);
     setBusy(false);
     void refreshList();
-    if (c) await settle(c);
   };
 
   const open = async (id: string) => {
-    setPreviews({});
-    setLinks({});
     setProblem(null);
     setShowList(false);
     const c = await load(id).catch(() => null);
@@ -162,7 +118,6 @@ export function AiChat({ slug }: { slug: string }) {
       return;
     }
     setChatParam(id);
-    await settle(c);
   };
 
   const submit = async () => {
@@ -182,24 +137,18 @@ export function AiChat({ slug }: { slug: string }) {
       setChat({ ...c, module: module.id, messages: [] });
       setChatParam(id);
     }
-    round.current = null; // the API closes open calls (writes = not applied)
-    setInput("");
+    setInput(""); // the API closes open calls (writes = not applied)
     setChat((c) => (c ? { ...c, messages: [...c.messages, { id: -1, role: "user", content: text, createdAt: "", toolCalls: [] }] } : c));
-    await send(id, { message: text });
+    const chatId = id;
+    await send(chatId, () => aiChatService.turn(chatId, { message: text }));
   };
 
-  const apply = async (call: ChatToolCall) => {
-    const runner = module.tools[call.name];
-    setApplying(call.id);
-    try {
-      const out = await runner.run(parseArgs(call.arguments));
-      if (out.link) setLinks((l) => ({ ...l, [call.id]: out.link! }));
-      answer(call, "applied", out.content, out.target);
-    } catch (e) {
-      showToast({ type: "error", title: "Not saved", message: errorText(e) });
-      answer(call, "failed", `Save refused: ${errorText(e)}`);
-    }
-    setApplying(null);
+  const decide = async (call: ChatToolCall, decision: "apply" | "reject") => {
+    if (!chat || deciding) return;
+    const chatId = chat.id;
+    setDeciding(call.id);
+    await send(chatId, () => aiChatService.decide(chatId, call.id, decision));
+    setDeciding(null);
   };
 
   const remove = async (s: ChatSession) => {
@@ -233,12 +182,9 @@ export function AiChat({ slug }: { slug: string }) {
   const choice: ChatChoice | null = chat ? { provider: chat.provider, model: chat.model, reasoning: chat.reasoning } : draftChoice;
 
   const newChat = () => {
-    round.current = null;
     setDraftChoice(options?.default ?? null);
     setChat(null);
     setChatParam(null);
-    setPreviews({});
-    setLinks({});
     setProblem(null);
     setShowList(false);
   };
@@ -279,6 +225,14 @@ export function AiChat({ slug }: { slug: string }) {
           <button type="button" onClick={() => setShowList(true)} className="rounded-lg p-2 text-gray-500 hover:bg-gray-950/5 md:hidden dark:hover:bg-white/10" aria-label="Chats">
             <PanelLeft className="h-4 w-4" />
           </button>
+          <select
+            aria-label="Chat module"
+            value={module.slug}
+            onChange={(e) => (location.href = `/admin/ai/chat/${e.target.value}`)}
+            className="shrink-0 rounded-lg bg-transparent py-1 pr-7 pl-2 text-xs text-gray-600 ring-1 ring-gray-950/10 dark:text-gray-300 dark:ring-white/10"
+          >
+            {CHAT_MODULES.map((m) => <option key={m.slug} value={m.slug}>{m.label}</option>)}
+          </select>
           <h2 className="min-w-0 flex-1 truncate px-1 text-sm font-medium text-gray-950 dark:text-white">{chat?.title || module.label}</h2>
           {chat && (
             <span className="hidden text-xs text-gray-400 tabular-nums sm:inline" title="Tokens used by this chat">
@@ -323,12 +277,10 @@ export function AiChat({ slug }: { slug: string }) {
                           <ToolCallCard
                             key={t.id}
                             call={t}
-                            label={module.tools[t.name]?.label(parseArgs(t.arguments)) ?? t.name}
-                            preview={previews[t.id]}
-                            link={links[t.id]}
-                            applying={applying === t.id}
-                            onApply={() => void apply(t)}
-                            onReject={() => answer(t, "rejected", "The owner rejected this change - not applied.")}
+                            label={callLabel(t.name, t.arguments)}
+                            deciding={deciding === t.id}
+                            onApply={() => void decide(t, "apply")}
+                            onReject={() => void decide(t, "reject")}
                           />
                         ))}
                       </div>
@@ -340,7 +292,7 @@ export function AiChat({ slug }: { slug: string }) {
                   <div role="alert" className="ml-10 flex flex-wrap items-center gap-3 rounded-xl bg-red-500/5 px-4 py-3 text-sm text-red-700 ring-1 ring-red-500/20 dark:text-red-300">
                     <span className="flex-1">{problem.text}</span>
                     {problem.resume && chat && (
-                      <button type="button" onClick={() => void send(chat.id, { resume: true })} className="admin-btn admin-btn-secondary">
+                      <button type="button" onClick={() => void send(chat.id, () => aiChatService.turn(chat.id, { resume: true }))} className="admin-btn admin-btn-secondary">
                         <RotateCcw className="h-3.5 w-3.5" /> Try again
                       </button>
                     )}

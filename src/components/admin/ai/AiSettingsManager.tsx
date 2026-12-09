@@ -62,7 +62,7 @@ const USE_CASE_META: Record<string, { app: string; label: string; description: s
   admin_chat: {
     app: "Portfolio",
     label: "Admin AI chat",
-    description: "The owner's chat for the showcase modules (/admin/ai/chat/...): finds, creates and updates records with tools; every change waits for Apply.",
+    description: "The owner's chat (/admin/ai/chat/... and the Telegram owner chat): finds, creates and updates records with server-run tools; every change waits for Apply.",
   },
 };
 const DEFAULT = "default"; // Select value for "no reasoning_effort sent"

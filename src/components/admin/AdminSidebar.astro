@@ -13,6 +13,7 @@ import {
   Layers,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   Newspaper,
   Quote,
   Scale,
@@ -124,6 +125,12 @@ const links = [
     icon: AppWindow,
   },
   {
+    text: "AI Chat",
+    href: "/admin/ai/chat/all",
+    perm: "roles.assign", // owner only - the API checks the owner role (same tools as the Telegram owner chat)
+    icon: MessageSquare,
+  },
+  {
     text: "AI Models",
     href: "/admin/ai",
     perm: "roles.assign", // owner only, like App Access
@@ -230,7 +237,8 @@ const currentPath = Astro.url.pathname;
               {group.items.map((link) => {
                 const isActive =
                   currentPath === link.href ||
-                  (link.href !== "/admin" && currentPath.startsWith(link.href));
+                  (link.href !== "/admin" && currentPath.startsWith(link.href) &&
+                    !(link.href === "/admin/ai" && currentPath.startsWith("/admin/ai/chat")));
                 return (
                   <a
                     href={link.href}
