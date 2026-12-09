@@ -1,4 +1,4 @@
-// Server-rendered SVG line charts (LineChart.astro, /ipu sparkline). Check: bun scripts/check-harga-minyak.ts
+// Server-rendered SVG line charts (LineChart.astro, /air-quality sparkline). Check: bun scripts/check-fuel-prices.ts
 
 /** Y axis for the chart: clean RM ticks around the prices, always padded past the
  *  data so a flat series (all prices equal) still has height. */

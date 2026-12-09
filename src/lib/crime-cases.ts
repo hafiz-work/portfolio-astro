@@ -46,7 +46,7 @@ export interface CategoryUi {
 export const CATEGORIES: Record<string, CategoryUi> = {
   drunk_driving: {
     label: "Drunk driving",
-    publicPath: "/pemandu-mabuk",
+    publicPath: "/drunk-driving-cases",
     defaultLaw: "Akta Pengangkutan Jalan 1987",
     caseFacts: [
       {

@@ -29,7 +29,7 @@ Next recommended: **20** (smallest, high safety value), then **21**, then **25**
 
 - **Data:** `https://api.bnm.gov.my/public/consumer-alert` (verified 200 without a key, 2026-10-21; 53 KB:
   name, registration number, date added, websites).
-- **Why:** investment/loan scams; fits the 997 NSRC line on `/kecemasan`.
+- **Why:** investment/loan scams; fits the 997 NSRC line on `/emergency-numbers`.
 - **Scope:** search by company or website; hit -> "dalam Senarai Amaran BNM sejak <tarikh>" + link to BNM;
   no hit -> "tiada dalam senarai - ini tidak bermaksud ia berlesen", link to BNM's licensed lists.
 - **Fallback:** stored copy (fresh 1 day, stale 30 days).
@@ -48,7 +48,7 @@ negeri mula mengumumkan; negeri yang belum umum = "belum diumumkan", tiada angka
 - **Scope:** state → this year's rate, who must pay, the deadline (before Aidilfitri prayer), link to the
   state's official payment portal.
 - **Fallback:** none - static table, dated per entry like `kecemasan`.
-- **Caution:** religious matter - official state sources only, never blogs/mirrors; add it to `/kalkulator-zakat` (`docs/features/kalkulator-zakat.md`) or its own route.
+- **Caution:** religious matter - official state sources only, never blogs/mirrors; add it to `/zakat-calculator` (`docs/features/zakat-calculator.md`) or its own route.
 - **Effort:** small-medium (data entry per state).
 
 ## PATI enforcement hotspot map
@@ -90,7 +90,7 @@ questions in §0 before any data is collected).
 - **Kalkulator tol (LLM)** - fares live in per-highway PDFs; hundreds of plaza × vehicle-class combos,
   and revisions keep coming, so a hand-kept table goes stale quickly.
 - **Peta masjid/surau (OpenStreetMap) as the main list** - superseded 2026-10-21: the official list
-  (SISMIM) is the main view on `/waktu-solat/masjid`; OSM only powers "Terdekat dengan saya", labelled as
+  (SISMIM) is the main view on `/prayer-times/mosques`; OSM only powers "Terdekat dengan saya", labelled as
   not JAKIM's list. Still true: coverage is uneven outside cities.
 - **OpenDOSM analyst datasets** (GDP, LFS, gaji, PPI, IPI, trade, SDG) - checked 2026-10-21: annual or
   quarterly figures for analysts; little day-to-day use for the public. `crime_district` stops at 2023.

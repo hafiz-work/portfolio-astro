@@ -32,7 +32,7 @@ Registered users: sign in, profile, own blog posts and quotes, settings, a publi
 - Password reset: "Forgot password?" -> `/forgot-password` (`RegisterForm` mode `forgot`, Turnstile action
   `reset`) -> emailed `/reset-password?token=` (`ResetPasswordForm.tsx`: token dropped from the address bar,
   single use, ends every session).
-- Admin signs in separately at `/admin/login`; `/admin/*` redirects there, `/account/*` to `/login`.
+- One sign-in page for everyone: `/login` sends `admin.access` users to `/admin`, others to `/account` (`homeFor`). Signed-out `/admin/*` and `/account/*` redirect to `/login`; the old `/admin/login` 301s there (query kept). Notices ride the URL: `?session=unrevoked`, `?password=changed`.
 
 ## Rules
 - `AccountShell` is the only session guard and `/me` caller (passes `me` down). Never call refresh or `/me`

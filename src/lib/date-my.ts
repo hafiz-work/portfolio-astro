@@ -2,9 +2,9 @@
 // accepts dd/mm/yyyy, forms still submit ISO yyyy-mm-dd.
 // Check: bun scripts/check-date-my.ts
 
-export const BULAN = ["Januari", "Februari", "Mac", "April", "Mei", "Jun", "Julai", "Ogos", "September", "Oktober", "November", "Disember"];
+export const MONTHS = ["Januari", "Februari", "Mac", "April", "Mei", "Jun", "Julai", "Ogos", "September", "Oktober", "November", "Disember"];
 /** Monday first (Isnin … Ahad). */
-export const HARI_PENDEK = ["Is", "Se", "Ra", "Kh", "Ju", "Sa", "Ah"];
+export const SHORT_DAYS = ["Is", "Se", "Ra", "Kh", "Ju", "Sa", "Ah"];
 
 const pad = (n: number) => String(n).padStart(2, "0");
 

@@ -572,13 +572,11 @@ const currentPath = Astro.url.pathname;
         logoutCancelBtn?.setAttribute("disabled", "true");
         const revoked = await authService.logout();
         // The unrevoked warning rides the URL - a toast would die on this navigation.
-        window.location.replace(
-          revoked ? "/admin/login" : "/admin/login?session=unrevoked",
-        );
+        window.location.replace(revoked ? "/login" : "/login?session=unrevoked");
       } catch (error) {
         console.error("Logout failed", error);
         authService.clearAuthState();
-        window.location.replace("/admin/login");
+        window.location.replace("/login");
       } finally {
         logoutConfirmBtn?.removeAttribute("disabled");
         logoutCancelBtn?.removeAttribute("disabled");

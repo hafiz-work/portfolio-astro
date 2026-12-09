@@ -1,4 +1,4 @@
-// Jadual Imsakiah (/waktu-solat/imsakiah): every day of one Ramadan for a JAKIM zone.
+// Jadual Imsakiah (/prayer-times/imsakiah): every day of one Ramadan for a JAKIM zone.
 // Ramadan crosses Gregorian months (and sometimes years), so this asks for a date
 // range: plan A JAKIM e-solat `period=duration` (POST datestart/dateend), plan B the
 // api.waktusolat.app mirror month by month, then the last good copy. Rows are kept
@@ -9,8 +9,8 @@
 // Check: bun scripts/check-imsakiah.ts
 
 import { getJson, withFallback } from "./fallback";
-import { toMasihi } from "./hari-kebesaran";
-import type { PrayerDay } from "./waktu-solat";
+import { toGregorian } from "./islamic-holidays";
+import type { PrayerDay } from "./prayer-times";
 
 const ESOLAT = "https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=duration";
 const WAKTUSOLAT = "https://api.waktusolat.app/v2/solat";
@@ -91,12 +91,12 @@ async function fromWaktuSolatApp(zone: string, from: string, to: string): Promis
 
 /** Ramadan `hYear` for `zone`. `today` (ISO, Malaysia) picks JAKIM's current takwim. */
 export async function getImsakiah(zone: string, hYear: number, today: string): Promise<Imsakiah | null> {
-  const [first, syawal] = await Promise.all([toMasihi(`${hYear}-09-01`, today), toMasihi(`${hYear}-10-01`, today)]);
+  const [first, syawal] = await Promise.all([toGregorian(`${hYear}-09-01`, today), toGregorian(`${hYear}-10-01`, today)]);
   if ("error" in first || "error" in syawal) return null;
-  const estimated = first.source === "anggaran" || syawal.source === "anggaran";
+  const estimated = first.source === "estimate" || syawal.source === "estimate";
   // Estimates can be a day or two off JAKIM: ask for a wider window, keep month 9.
-  const from = iso(Date.parse(first.masihi) - 3 * DAY);
-  const to = iso(Date.parse(syawal.masihi) + 2 * DAY);
+  const from = iso(Date.parse(first.gregorian) - 3 * DAY);
+  const to = iso(Date.parse(syawal.gregorian) + 2 * DAY);
 
   const got = await withFallback<RamadanDay[]>(
     `imsakiah:${zone}:${hYear}`,
@@ -108,8 +108,8 @@ export async function getImsakiah(zone: string, hYear: number, today: string): P
   );
   return {
     hYear,
-    start: got?.data[0].date ?? first.masihi,
-    syawal: got ? iso(Date.parse(got.data.at(-1)!.date) + DAY) : syawal.masihi,
+    start: got?.data[0].date ?? first.gregorian,
+    syawal: got ? iso(Date.parse(got.data.at(-1)!.date) + DAY) : syawal.gregorian,
     estimated: !got && estimated,
     days: got?.data ?? null,
     source: got?.source ?? null,

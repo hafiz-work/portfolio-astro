@@ -1,0 +1,206 @@
+---
+import Disclaimer from "../components/ui/Disclaimer.astro";
+import BackLink from "../components/ui/BackLink.astro";
+export const prerender = false;
+import TechHeading from "../components/layout/TechHeading.astro";
+import PublicLayout from "../layouts/PublicLayout.astro";
+import { getInflation, monthLabel } from "../lib/inflation";
+import LineChart from "../components/ui/LineChart.astro";
+
+const data = await getInflation();
+const CATALOGUE = "https://data.gov.my/data-catalogue/cpi_headline_inflation";
+
+const pct = (n: number) => `${n.toFixed(1)}%`;
+const signed = (n: number) => `${n > 0 ? "+" : ""}${pct(n)}`;
+const tone = (n: number) =>
+  n > 0
+    ? "text-gray-950 dark:text-white"
+    : n < 0
+      ? "text-sky-600 dark:text-sky-400"
+      : "text-gray-500 dark:text-gray-400";
+
+// 12-month headline yoy trend: server-rendered SVG like /fuel-prices, one sky series.
+const trend = data?.trend ?? [];
+const chartDesc = trend.length
+  ? `Inflasi tahunan dari ${monthLabel(trend[0].month)} (${pct(trend[0].yoy)}) ke ${monthLabel(trend.at(-1)!.month)} (${pct(trend.at(-1)!.yoy)}).`
+  : "";
+---
+
+<PublicLayout
+  title="Inflasi Malaysia (IHP) Bulan Terkini | Hafiz Bahtiar"
+  description="Kadar inflasi Malaysia terkini - Indeks Harga Pengguna (IHP) tahunan dan bulanan, mengikut 13 bahagian, dengan trend 12 bulan. Data rasmi DOSM melalui data.gov.my."
+>
+  <div class="relative mx-auto mt-8 max-lg:max-w-2xl sm:mt-24">
+    <BackLink />
+    <div class="line-y">
+      <h1 class="mx-2 text-4xl tracking-tighter text-balance sm:text-7xl lg:text-8xl">
+        <TechHeading
+          text="Inflasi"
+          fontSize={96}
+          fontWeight={400}
+          box="-my-12 h-48"
+        />
+      </h1>
+    </div>
+    <div class="line-y mt-10">
+      <p class="mx-2 text-lg">
+        Kadar inflasi Malaysia mengikut Indeks Harga Pengguna (IHP), bulan
+        terkini yang diterbitkan DOSM.
+      </p>
+    </div>
+
+    {data ? (
+      <>
+        <div class="line-y mt-4">
+          <p class="mx-2 font-mono text-sm/6 tracking-widest text-gray-500 uppercase">
+            Data bagi {monthLabel(data.month)}
+          </p>
+        </div>
+
+        <div class="line-y mt-10">
+          <dl class="grid grid-cols-2 gap-px bg-gray-950/5 dark:bg-white/10">
+            {[
+              {
+                label: "Inflasi tahunan",
+                note: "Berbanding 12 bulan lalu",
+                value: data.overall.yoy,
+              },
+              {
+                label: "Inflasi bulanan",
+                note: "Berbanding bulan lalu",
+                value: data.overall.mom,
+              },
+            ].map((c) => (
+              <div class="bg-white px-4 py-6 sm:px-6 dark:bg-gray-950">
+                <dt>
+                  <span class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
+                    {c.label}
+                  </span>
+                  <span class="block text-xs/5 text-gray-500 dark:text-gray-400">
+                    {c.note}
+                  </span>
+                </dt>
+                <dd class="mt-2 text-4xl font-medium tracking-tighter tabular-nums sm:text-5xl">
+                  {pct(c.value)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
+        {trend.length > 1 && (
+          <>
+            <div class="line-y mt-10">
+              <p class="eyebrow mx-2">
+                Trend {trend.length} bulan (inflasi tahunan)
+              </p>
+            </div>
+            <div class="line-y mt-4">
+              <div class="mx-2">
+                <LineChart
+                  id="cpi-chart"
+                  title={`Inflasi tahunan IHP, ${trend.length} bulan (%)`}
+                  desc={chartDesc}
+                  series={[
+                    {
+                      color: "#0284c7",
+                      values: trend.map((t) => t.yoy),
+                      titles: trend.map(
+                        (t) => `${monthLabel(t.month)}: ${pct(t.yoy)}`,
+                      ),
+                    },
+                  ]}
+                  xLabels={trend.map((t) => monthLabel(t.month, "short"))}
+                  xEvery={3}
+                  yLabel={(t: number) => `${t}%`}
+                  markLast
+                />
+              </div>
+            </div>
+          </>
+        )}
+
+        <div class="line-y mt-10">
+          <p class="eyebrow mx-2">Mengikut bahagian</p>
+        </div>
+        <div class="line-y mt-4">
+          <table class="w-full text-left text-sm/6 tabular-nums">
+            <thead class="font-mono text-xs/5 tracking-widest text-gray-500 uppercase">
+              <tr class="border-b border-gray-950/5 dark:border-white/10">
+                <th class="px-2 py-2 font-medium">Bahagian</th>
+                <th class="px-2 py-2 text-right font-medium">Tahunan</th>
+                <th class="px-2 py-2 text-right font-medium">Bulanan</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="border-b border-gray-950/5 bg-sky-500/5 font-medium dark:border-white/10 dark:bg-sky-400/10">
+                <td class="px-2 py-2">Keseluruhan</td>
+                <td class="px-2 py-2 text-right">{signed(data.overall.yoy)}</td>
+                <td class="px-2 py-2 text-right">{signed(data.overall.mom)}</td>
+              </tr>
+              {data.divisions.map((d) => (
+                <tr class="border-b border-gray-950/5 dark:border-white/10">
+                  <td class="px-2 py-2">
+                    <span class="mr-2 font-mono text-xs text-gray-500">
+                      {d.code}
+                    </span>
+                    {d.name}
+                  </td>
+                  <td class:list={["px-2 py-2 text-right", tone(d.yoy)]}>
+                    {signed(d.yoy)}
+                  </td>
+                  <td class:list={["px-2 py-2 text-right", tone(d.mom)]}>
+                    {signed(d.mom)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div class="line-y mt-4">
+          <p class="mx-2 text-xs/5 text-gray-500 dark:text-gray-400">
+            Tahunan: perubahan IHP berbanding bulan yang sama tahun lalu.
+            Bulanan: berbanding bulan sebelumnya. Sumber:{" "}
+            <a
+              href={CATALOGUE}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="link"
+            >
+              {data.source}
+            </a>
+            {data.stale &&
+              " (data simpanan - sumber tak dapat dicapai sekarang)"}
+            .
+          </p>
+        </div>
+      </>
+    ) : (
+      <div class="line-y mt-10">
+        <p class="mx-2 text-sm/7 text-gray-600 dark:text-gray-400">
+          Data inflasi tak dapat diambil dari data.gov.my sekarang. Cuba lagi
+          sebentar, atau semak terus di{" "}
+          <a
+            href={CATALOGUE}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="font-semibold text-sky-600 hover:underline dark:text-sky-400"
+          >
+            data.gov.my
+          </a>
+          .
+        </p>
+      </div>
+    )}
+    <div class="line-y mt-6">
+      <Disclaimer
+        class="mx-2"
+        sources={[{ name: "DOSM (data.gov.my)", href: CATALOGUE }]}
+      >
+        Ini statistik rasmi DOSM; angka boleh disemak semula oleh DOSM dalam
+        terbitan akan datang.
+      </Disclaimer>
+    </div>
+    <div class="mb-16 sm:mb-46"></div>
+  </div>
+</PublicLayout>

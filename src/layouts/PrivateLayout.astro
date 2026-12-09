@@ -66,12 +66,12 @@ const { title, description, fill = false } = Astro.props;
             !authService.isAuthenticated() &&
             !(await authService.tryRefresh())
         ) {
-            window.location.replace("/admin/login");
+            window.location.replace("/login");
             return;
         }
         const me = await authService.me();
         if (!can(me, "admin.access")) {
-            window.location.replace(me ? homeFor(me) : "/admin/login");
+            window.location.replace(me ? homeFor(me) : "/login");
         }
     };
 

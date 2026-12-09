@@ -13,7 +13,7 @@
  *   Home/End/Enter/Esc, "Hari ini" and "Kosongkan".
  * Logic: src/lib/date-my.ts (check: bun scripts/check-date-my.ts).
  */
-import { BULAN, HARI_PENDEK, isoToDmy } from "../../lib/date-my";
+import { MONTHS, SHORT_DAYS, isoToDmy } from "../../lib/date-my";
 
 interface Props {
   id: string;
@@ -128,7 +128,7 @@ const navClass =
         aria-label="Bulan"
         class:list={[selectClass, "flex-1"]}
       >
-        {BULAN.map((b, i) => (
+        {MONTHS.map((b, i) => (
           <option value={i + 1}>{b}</option>
         ))}
       </select>
@@ -160,7 +160,7 @@ const navClass =
     <table role="grid" class="mt-2 border-separate border-spacing-0.5">
       <thead>
         <tr>
-          {HARI_PENDEK.map((h) => (
+          {SHORT_DAYS.map((h) => (
             <th
               scope="col"
               class="size-9 text-center text-xs font-medium text-gray-500 dark:text-gray-400"

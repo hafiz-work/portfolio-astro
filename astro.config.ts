@@ -54,7 +54,7 @@ const CSP_DIRECTIVES = [
   // blob: MapLibre creates its web worker from a blob URL.
   "worker-src 'self' blob:",
   // cloudflareinsights.com: Web Analytics beacon POST. basemaps.cartocdn.com: map tiles.
-  // api.waktusolat.app: /waktu-solat GPS -> zone. jogruber.de: contact-section GitHub card.
+  // api.waktusolat.app: /prayer-times GPS -> zone. jogruber.de: contact-section GitHub card.
   // tiles.openfreemap.org: the rail/bus map's world tiles, glyphs and sprites; s3.amazonaws.com: its AWS terrain tiles.
   "connect-src 'self' https://api.hafizbahtiar.com https://api.waktusolat.app https://cloudflareinsights.com https://basemaps.cartocdn.com https://*.basemaps.cartocdn.com https://github-contributions-api.jogruber.de https://tiles.openfreemap.org https://s3.amazonaws.com",
 ] as const;

@@ -1,4 +1,4 @@
-// Server-rendered pickers (?negeri=, ?lokasi=): a bare URL opens the choice made last time.
+// Server-rendered pickers (?state=, ?location=): a bare URL opens the choice made last time.
 // The page marks an element `data-remember="<storage key>" data-param="<name>" data-value="<value shown>"`
 // and imports this module. The server validates whatever comes back, so a bad stored value
 // lands on the default page, which then stores the default (no redirect loop: the URL has the param).

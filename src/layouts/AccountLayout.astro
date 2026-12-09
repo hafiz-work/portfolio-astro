@@ -2,7 +2,7 @@
 // Account area (public sign-in/register/verify + signed-in /account/*): a
 // self-contained shadcn/ui screen - no public site navbar or gutters. Everything
 // here speaks shadcn tokens (see src/components/shadcn/README.md).
-// Admin signs in at /admin/login (its own page), never here.
+// Admins sign in here too; LoginForm sends them on to /admin (homeFor).
 import CoreLayout from "./CoreLayout.astro";
 import { AuthShell } from "../components/account/AuthShell";
 import { AccountShell } from "../components/account/AccountShell";

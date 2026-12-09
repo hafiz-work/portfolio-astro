@@ -21,7 +21,7 @@ Current state: the public **backend** API is sanitized (`family-public-dto.ts`, 
   transform: `src/lib/chart-data.ts` (card text escaped, avatars https-only - the library uses innerHTML).
 - `FamilyTreeChart.tsx` = the legacy/admin wrapper (`h-full w-full`, needs a fixed-height parent). Window events:
   `family:set-main`, `family:fit`, `family:center-main`, `family:set-orientation`; selection via `onSelectPerson`.
-- Also used by [salasilah-rasulullah](salasilah-rasulullah.md).
+- Also used by [prophet-lineage](prophet-lineage.md).
 - Check: `bun scripts/check-chart-data.ts`. D1 remediation check (run in `hono-workers`, local first):
   `docs/features/family-d1-verification.sql`.
 
@@ -217,7 +217,7 @@ Children: `FamilyToolbar`, `FamilyTreeCanvas` (tree only - the public List view 
 - **Real d3 zoom** via `f3.handlers.manualZoom({ amount, svg, transition_time })` and `f3.handlers.zoomTo(svg, 1)` - **not** fake card-spacing. (✅ both handlers confirmed to exist in the installed package types.)
 - Exposed `FamilyChartApi`: `zoomIn` (×1.25), `zoomOut` (×0.8), `fit`, `resetView` (zoomTo 1 + fit), `centerMain` (`main_to_middle`), `setOrientation`. Selecting a card only reports the id via `onSelect`; the `mainId` effect is the single place that re-centers.
 - **Reduced motion**: `prefersReducedMotion()` → `transitionTime = 0` (✅ respected).
-- **Read-only placeholders**: `setSingleParentEmptyCard(false)` - the library's "ADD" cards never render (public cannot add people). `initialView` is `"fit"` (default) or `"center"` (opens on the main person at 1:1; used by `/salasilah-rasulullah`).
+- **Read-only placeholders**: `setSingleParentEmptyCard(false)` - the library's "ADD" cards never render (public cannot add people). `initialView` is `"fit"` (default) or `"center"` (opens on the main person at 1:1; used by `/prophet-lineage`).
 - Init effect deps: `[ancestryDepth, data, initialView, progenyDepth]` (callbacks held in refs so they don't re-init). A separate effect re-centers when `mainId` changes.
 - **Cleanup**: sets `destroyed`, nulls refs, `onApiReady(null)`, `container.innerHTML = ""`. No `chart.destroy()` exists in the lib; clearing the container removes the SVG and its listeners.
 

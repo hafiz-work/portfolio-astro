@@ -1,10 +1,10 @@
-// bun scripts/check-rail-route.ts - rail journey planner (src/components/pengangkutan-awam/rail-route.ts)
-// against the real network file public/data/pengangkutan-awam/rel.json.
+// bun scripts/check-rail-route.ts - rail journey planner (src/components/public-transport/rail-route.ts)
+// against the real network file public/data/public-transport/rel.json.
 import { expect } from "bun:test";
-import { CHANGE_WALK_MIN, journeyMinutes, lastDeparture, legMinutes, timetableMin, nearestStations, planRoute, serviceOn, sliceShape, stationNames, trainTimesOn, type LineTimes, type RailService, type RailStation } from "../src/components/pengangkutan-awam/rail-route";
+import { CHANGE_WALK_MIN, journeyMinutes, lastDeparture, legMinutes, timetableMin, nearestStations, planRoute, serviceOn, sliceShape, stationNames, trainTimesOn, type LineTimes, type RailService, type RailStation } from "../src/components/public-transport/rail-route";
 import { distanceKm } from "../src/lib/geo";
 
-const rel = (await Bun.file(new URL("../public/data/pengangkutan-awam/rel.json", import.meta.url)).json()) as { stations: RailStation[]; services: RailService[]; lines: LineTimes[] };
+const rel = (await Bun.file(new URL("../public/data/public-transport/rel.json", import.meta.url)).json()) as { stations: RailStation[]; services: RailService[]; lines: LineTimes[] };
 const st = rel.stations;
 
 // Same line: Kelana Jaya -> KLCC, no change, towards Gombak (KJ ids count down that way).
@@ -109,7 +109,7 @@ const secondLast = timetableMin(l1.from.times!.find(([e]) => e === agEnd)![1][mo
 expect(agLast + change.legs[0].ride + CHANGE_WALK_MIN <= secondLast, "makes the connection").toBe(true);
 expect(agLast).toBeGreaterThan(20 * 60); // an evening time, not a lost day
 // The feed's calendar ends on a fixed date (Prasarana extends it in place). Fail 14 days ahead so
-// rel.json is regenerated (python3 scripts/pengangkutan-awam/shapes.py --rail) before the cards say "tamat tempoh".
+// rel.json is regenerated (python3 scripts/public-transport/shapes.py --rail) before the cards say "tamat tempoh".
 const soon = Number(new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10).replaceAll("-", ""));
 for (const sv of rel.services) expect(Number(sv.until ?? 99999999), `service ${sv.id} ends ${sv.until} - re-fetch the GTFS and run shapes.py --rail`).toBeGreaterThan(soon);
 console.log("check-rail-route: ok", `KJ->AG ${ag.stops} stops via ${ag.legs[0].to.name}`);

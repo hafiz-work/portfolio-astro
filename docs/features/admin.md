@@ -3,7 +3,7 @@
 The owner's back office. `PrivateLayout.astro` (`AdminSidebar`, `AdminNavbar`) follows the site theme -
 never re-add a locked `dark` class; every admin class needs a light and a `dark:` variant. Atoms: `.admin-*`
 in `src/styles/index.css`; helpers in `src/lib/admin-ui.ts` (`showToast`, `confirmDialog`, form normalisers,
-`adminTime`). Sign-in: `/admin/login`.
+`adminTime`). Sign-in: `/login` (shared with accounts; `docs/features/account.md`).
 
 ## Modules
 | Route | What | Notes |
@@ -22,8 +22,8 @@ in `src/styles/index.css`; helpers in `src/lib/admin-ui.ts` (`showToast`, `confi
 | `/admin/roles` | RBAC roles | list `RolesTable`, `new` + `edit?code=` `RoleForm`, `view?code=` `RoleDetail`; backend `GET /owner/roles/:code` |
 | `/admin/app-access` | Who holds which role in other apps (`nubi` = Nubi Sport) | owner only, see below |
 | `/admin/nubi/races` | Nubi Sport races | `RacesTable` |
-| `/admin/crime/cases` | Crime cases (every category; Pemandu Mabuk today) | [pemandu-mabuk](pemandu-mabuk.md) |
-| `/admin/showcase-modules` | Owner switches (gated Showcase apps, System group) + Tanya AI usage ([tanya](tanya.md)) | backend `FEATURES`, `/owner/ask/*` |
+| `/admin/crime/cases` | Crime cases (every category; Pemandu Mabuk today) | [drunk-driving-cases](drunk-driving-cases.md) |
+| `/admin/showcase-modules` | Owner switches (gated Showcase apps, System group) + Tanya AI usage ([ask](ask.md)) | backend `FEATURES`, `/owner/ask/*` |
 | `/admin/ai`, `/admin/ai/chat/<slug>` | AI models, AI chat | [ai](ai.md) |
 | `/admin/settings`, `/admin/profile`, `/admin/system` | Settings, profile, audit log | `systemService.getLogs()` |
 

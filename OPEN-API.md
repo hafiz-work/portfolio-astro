@@ -84,14 +84,14 @@ curl -s  'https://api.data.gov.my/weather/warning/earthquake/?limit=3'
 
 | `id` | Digunakan di | Catatan |
 |---|---|---|
-| `fuelprice` | `src/lib/harga-minyak.ts` | Fallback CSV: `https://storage.data.gov.my/commodities/fuelprice.csv` |
-| `cpi_headline_inflation` | `src/lib/inflasi.ts` | DOSM; 14 bulan × 12 lajur |
-| `blood_donations` | `src/lib/derma-darah.ts` | PDN/KKM |
-| `weather/forecast` | `src/lib/cuaca.ts`, `src/lib/ramalan-cuaca.ts` | Tapisan `location__location_id` |
-| `weather/warning` | `src/lib/amaran-cuaca.ts` | Amaran MET |
-| `weather/warning/earthquake` | `src/lib/gempa.ts` | 50 rekod terbaru |
-| `gtfs-realtime/vehicle-position/*` | `src/lib/pengangkutan-awam.ts` | 14 feed |
-| `api.bnm.gov.my/public/exchange-rate`, `/opr` | `src/lib/kadar-tukaran.ts` | BNM, bukan data.gov.my (§4) |
+| `fuelprice` | `src/lib/fuel-prices.ts` | Fallback CSV: `https://storage.data.gov.my/commodities/fuelprice.csv` |
+| `cpi_headline_inflation` | `src/lib/inflation.ts` | DOSM; 14 bulan × 12 lajur |
+| `blood_donations` | `src/lib/blood-donation.ts` | PDN/KKM |
+| `weather/forecast` | `src/lib/weather.ts`, `src/lib/weather-forecast.ts` | Tapisan `location__location_id` |
+| `weather/warning` | `src/lib/weather-warnings.ts` | Amaran MET |
+| `weather/warning/earthquake` | `src/lib/earthquakes.ts` | 50 rekod terbaru |
+| `gtfs-realtime/vehicle-position/*` | `src/lib/public-transport.ts` | 14 feed |
+| `api.bnm.gov.my/public/exchange-rate`, `/opr` | `src/lib/exchange-rates.ts` | BNM, bukan data.gov.my (§4) |
 
 Cara cari `id` lain: buka <https://data.gov.my/data-catalogue>, cari dataset, dan lihat
 bahagian "Sample OpenAPI query" di bawah halaman dataset. Senarai penuh boleh dibaca tanpa
@@ -182,7 +182,7 @@ Balasan (dipetik 20 Okt 2026):
 
 - `period=today|month|year|duration`; `duration` guna POST `datestart`/`dateend`
   (lihat `src/lib/imsakiah.ts`).
-- 60 kod zon JAKIM disimpan dalam `src/data/solat-zones.ts`.
+- 60 kod zon JAKIM disimpan dalam `src/data/prayer-zones.ts`.
 - Tiada dokumentasi rasmi dan tiada jaminan bentuk balasan. Mirror tidak rasmi:
   `https://api.waktusolat.app/v2/solat/<zone>` (bukan kerajaan).
 
@@ -538,7 +538,7 @@ Semua diakses 20 Oktober 2026.
 
 ---
 
-## 6. Untuk Showcase `/waktu-solat` (21 Okt 2026)
+## 6. Untuk Showcase `/prayer-times` (21 Okt 2026)
 
 "Latest" bermaksud **SISMIM live** - semua sumber lain ialah snapshot (arkib 2021,
 GitHub April 2026). Cara paling kecil dan paling selamat dari segi lesen:
@@ -551,7 +551,7 @@ GitHub April 2026). Cara paling kecil dan paling selamat dari segi lesen:
   JAKIM e-solat, jadi perlu peta zon → daerah sendiri jika mahu ikut zon solat.
 - **Senarai SISMIM tanpa peta** (tiada koordinat); pautan "Buka di Google Maps" dengan
   `nama + alamat`. **Dibina:** "Terdekat dengan saya" guna ekstrak OSM statik
-  (`public/data/masjid/osm.json`, `bun scripts/masjid/osm.ts`; 6,665 tempat, ODbL) dengan
+  (`public/data/mosques/osm.json`, `bun scripts/mosques/osm.ts`; 6,665 tempat, ODbL) dengan
   jarak dikira dalam pelayar - Overpass terus terlalu perlahan (16-30 s setiap query).
 - **Tunjuk nama + alamat sahaja.** Telefon/faks ialah PDPA (§3.9); pautkan ke SISMIM.
 - Atribusi: "Sumber: JAKIM (SISMIM)". Ia © JAKIM tanpa lesen terbuka, jadi ini paparan
@@ -603,7 +603,7 @@ Jadi: satu dataset, medan yang jelas, agensi yang betul, tiada data peribadi.
 
 - **Purpose of request:** Product Development
 
-  > Aplikasi web percuma bukan komersial (hafizbahtiar.com/waktu-solat/masjid) untuk orang
+  > Aplikasi web percuma bukan komersial (hafizbahtiar.com/prayer-times/mosques) untuk orang
   > awam mencari masjid dan surau mengikut daerah dan yang terdekat, bersama waktu solat
   > JAKIM. Data akan dipaparkan dengan atribusi kepada JAKIM di bawah Terma Penggunaan Data
   > Terbuka Kerajaan.

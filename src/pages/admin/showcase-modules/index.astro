@@ -2,7 +2,7 @@
 import PrivateLayout from "../../../layouts/PrivateLayout.astro";
 import AdminPageHeader from "../../../components/admin/AdminPageHeader.astro";
 import { FeatureGroupSwitches } from "../../../components/admin/FeatureSwitches";
-import { TanyaUsage } from "../../../components/admin/tanya/TanyaUsage";
+import { AskUsage } from "../../../components/admin/ask/AskUsage";
 
 export const prerender = false;
 ---
@@ -18,7 +18,7 @@ export const prerender = false;
       group="showcase"
       empty="No showcase module has a switch yet."
     />
-    <!-- Tanya AI (the `public_chat` switch above): usage and what visitors ask. docs/features/tanya.md -->
-    <TanyaUsage client:load />
+    <!-- Tanya AI (the `public_chat` switch above): usage and what visitors ask. docs/features/ask.md -->
+    <AskUsage client:load />
   </div>
 </PrivateLayout>
