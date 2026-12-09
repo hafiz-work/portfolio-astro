@@ -87,7 +87,7 @@ expect(legMinutes(kjLine, "KJ10", "KJ24"), "KLCC -> Kelana Jaya").toBeGreaterTha
 expect(legMinutes(kjLine, "KJ24", "KJ24"), "same stop").toBeNull();
 const mon = serviceOn(rel.services, 1);
 const direct = journeyMinutes(kj, rel.lines, mon, 10 * 60)!;
-expect(direct.total, "no change = the ride").toBe(legMinutes(kjLine, kj.legs[0].from.id, kj.legs[0].to.id));
+expect(direct.total, "no change = the ride").toBe(legMinutes(kjLine, kj.legs[0].from.id, kj.legs[0].to.id)!);
 // One change at 10:00 on a Monday: ride + ride + walk + half the Ampang line's gap then.
 const change = journeyMinutes(ag, rel.lines, mon, 10 * 60)!;
 const agGap = rel.lines.find((l) => l.id === "AG")!.every![mon].find(([s0, e]) => 600 + change.legs[0].ride >= s0 && 600 + change.legs[0].ride < e)![2];

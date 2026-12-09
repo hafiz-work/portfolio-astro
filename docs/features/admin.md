@@ -22,7 +22,7 @@ in `src/styles/index.css`; helpers in `src/lib/admin-ui.ts` (`showToast`, `confi
 | `/admin/roles` | RBAC roles | list `RolesTable`, `new` + `edit?code=` `RoleForm`, `view?code=` `RoleDetail`; backend `GET /owner/roles/:code` |
 | `/admin/app-access` | Who holds which role in other apps (`nubi` = Nubi Sport) | owner only, see below |
 | `/admin/nubi/races` | Nubi Sport races | `RacesTable` |
-| `/admin/crime/drunk-drivers` | Pemandu Mabuk records | [pemandu-mabuk](pemandu-mabuk.md) |
+| `/admin/crime/cases` | Crime cases (every category; Pemandu Mabuk today) | [pemandu-mabuk](pemandu-mabuk.md) |
 | `/admin/showcase-modules` | Owner switches (gated Showcase apps, System group) + Tanya AI usage ([tanya](tanya.md)) | backend `FEATURES`, `/owner/ask/*` |
 | `/admin/ai`, `/admin/ai/chat/<slug>` | AI models, AI chat | [ai](ai.md) |
 | `/admin/settings`, `/admin/profile`, `/admin/system` | Settings, profile, audit log | `systemService.getLogs()` |

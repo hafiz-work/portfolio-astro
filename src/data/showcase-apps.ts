@@ -181,7 +181,7 @@ export const APPS: ShowcaseApp[] = [
       "Kes memandu di bawah pengaruh alkohol yang telah disabitkan mahkamah, dengan pautan ke rekod atau berita bagi setiap nama.",
     tags: ["Disabitkan mahkamah", "Keselamatan jalan raya"],
     // Shown only while the owner switch is on (the API answers 200, not 404).
-    gate: "crime/drunk-drivers",
+    gate: "crime/cases?category=drunk_driving",
   },
 ];
 

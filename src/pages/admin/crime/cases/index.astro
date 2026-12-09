@@ -2,14 +2,14 @@
 import { MessageSquare, Plus } from "lucide-react";
 import PrivateLayout from "../../../../layouts/PrivateLayout.astro";
 import AdminPageHeader from "../../../../components/admin/AdminPageHeader.astro";
-import { DrunkDriversTable } from "../../../../components/admin/crime/DrunkDriversTable";
+import { CasesTable } from "../../../../components/admin/crime/CasesTable";
 ---
 
-<PrivateLayout title="Drunk Drivers">
+<PrivateLayout title="Crime Cases">
   <div class="space-y-6">
     <AdminPageHeader
-      title="Drunk Drivers"
-      description="Court-convicted cases for the public list (/pemandu-mabuk). The public sees only the name, an IC mask, the conviction date and the source. Turn the page on or off under System -> Showcase Modules."
+      title="Crime Cases"
+      description="Every case with its people, charges per accused and appeals. Only a named accused with a standing conviction in a published case appears on the category's public list (name, IC mask, conviction date, charge, sources). Turn a list on or off under System -> Showcase Modules."
     >
       <div slot="actions" class="flex flex-wrap gap-2">
         <a
@@ -20,15 +20,15 @@ import { DrunkDriversTable } from "../../../../components/admin/crime/DrunkDrive
           Chat (AI)
         </a>
         <a
-          href="/admin/crime/drunk-drivers/edit"
+          href="/admin/crime/cases/edit?category=drunk_driving"
           class="admin-btn admin-btn-primary"
         >
           <Plus className="w-4 h-4" />
-          New record
+          New case
         </a>
       </div>
     </AdminPageHeader>
 
-    <DrunkDriversTable client:only="react" />
+    <CasesTable client:only="react" />
   </div>
 </PrivateLayout>

@@ -2,9 +2,9 @@ import { API_BASE_URL } from "./config";
 import { ApiClient } from "./api-client";
 import { REASONING_LABEL, type AiModel, type Reasoning } from "./ai-settings";
 
-// The owner's admin AI chat (backend /owner/ai-chat/*, hono-workers docs/plans/ai/admin-chat.md). Chats are saved on
-// the server; this page sends only a new message or the results of the open tool calls - the tools run here, on the
-// normal admin API, so every write passes the same validators as the form.
+// The owner's admin AI chat (backend /owner/ai-chat/*, hono-workers docs/plans/ai/owner-tools.md). Chats are saved on
+// the server and the tools run there too (the same ones as the Telegram owner chat): this page sends only a new message,
+// "resume", or Apply / Reject on a waiting write. A new tool = backend only.
 
 export type ToolKind = "read" | "write";
 export type CallStatus = "pending" | "done" | "applied" | "rejected" | "failed" | "expired";
@@ -18,6 +18,8 @@ export interface ChatToolCall {
   status: CallStatus;
   result: string | null;
   target: string | null;
+  /** A waiting write's card (what Apply would change), from the server. */
+  card?: string | null;
 }
 
 export interface ChatMessage {
@@ -49,48 +51,6 @@ export interface ChatSession extends ChatChoice {
   updatedAt: string;
 }
 
-export interface ToolAnswer {
-  toolCallId: string;
-  status: Exclude<CallStatus, "pending" | "expired">;
-  content: string;
-  target?: string | null;
-}
-
-/** One line of a write card: what changes. */
-export interface PreviewRow {
-  label: string;
-  from?: string;
-  to: string;
-}
-
-/** What a write card shows before the owner taps Apply. */
-export interface WritePreview {
-  title: string;
-  rows: PreviewRow[];
-  /** Shown in amber - e.g. "this is saved unpublished". */
-  note?: string;
-}
-
-export interface ToolOutcome {
-  /** Text for the model (JSON or a sentence), cut to 32,000 chars by the runner host. */
-  content: string;
-  /** The record a write changed ("crime_case:12"). */
-  target?: string;
-  /** A real button to show under the message (open tools). */
-  link?: { label: string; href: string };
-}
-
-/** A module's browser half: one runner per tool name the backend module defines. */
-export interface ChatToolRunner {
-  kind: ToolKind;
-  /** Short line for the thread: "Read case #12". */
-  label: (args: Record<string, unknown>) => string;
-  /** Writes only: build the card (may read the record first). Throws = the call fails with that message. */
-  preview?: (args: Record<string, unknown>) => Promise<WritePreview>;
-  /** Reads run on their own; writes only after Apply. Throws = "failed" with the message. */
-  run: (args: Record<string, unknown>) => Promise<ToolOutcome>;
-}
-
 export interface ChatModuleClient {
   /** Backend module id ("portfolio.crime_drunk_drivers"). */
   id: string;
@@ -101,7 +61,6 @@ export interface ChatModuleClient {
   home: string;
   /** Examples on an empty chat. */
   examples: string[];
-  tools: Record<string, ChatToolRunner>;
 }
 
 export interface ChatProviderOption {
@@ -153,28 +112,30 @@ class AiChatService extends ApiClient {
     await this.delete(`${BASE}/sessions/${id}`);
   }
 
-  /** Throws ApiError with `data.code`: ai_busy / ai_failed (resume), ai_turn_over, tool_results_mismatch ... */
-  async turn(
-    id: string,
-    body: { message: string } | { toolResults: ToolAnswer[] } | { resume: true },
-  ): Promise<ChatMessage> {
-    return (await this.post<{ message: ChatMessage }>(`${BASE}/sessions/${id}/turn`, body))!.message;
+  /** The server runs the turn (reads, model, more reads ...) and answers the whole chat. Throws ApiError with
+   * `data.code`: ai_busy / ai_failed (resume), ai_turn_over, ai_unavailable, waiting_for_owner ... */
+  async turn(id: string, body: { message: string } | { resume: true }): Promise<ChatMessage[]> {
+    return (await this.post<{ messages: ChatMessage[] }>(`${BASE}/sessions/${id}/turn`, body))!.messages;
+  }
+
+  /** Apply or Reject one waiting write; the server saves it and lets the model go on. call_closed = already answered. */
+  async decide(id: string, callId: string, decision: "apply" | "reject"): Promise<ChatMessage[]> {
+    return (await this.post<{ messages: ChatMessage[] }>(`${BASE}/sessions/${id}/calls/${encodeURIComponent(callId)}`, { decision }))!.messages;
   }
 }
 
 export const aiChatService = new AiChatService();
 
-/** Tool arguments as an object - the model's JSON can be anything. */
-export const parseArgs = (json: string): Record<string, unknown> => {
+/** "update_case" + {"id":12} -> "update case #12" - the thread's line for a call. */
+export const callLabel = (name: string, argsJson: string) => {
+  let id: unknown;
   try {
-    const v: unknown = JSON.parse(json);
-    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+    id = (JSON.parse(argsJson) as { id?: unknown })?.id;
   } catch {
-    return {};
+    /* no id */
   }
+  return `${name.replace(/_/g, " ")}${typeof id === "number" ? ` #${id}` : ""}`;
 };
-
-export const RESULT_MAX = 32_000;
 
 /** "deepseek/deepseek-v4.1-flash" -> "deepseek-v4.1-flash". */
 export const shortModel = (id: string) => id.split("/").pop() ?? id;

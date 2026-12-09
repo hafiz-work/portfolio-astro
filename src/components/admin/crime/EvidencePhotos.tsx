@@ -1,35 +1,38 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ImageDown, Loader2, RotateCcw, Trash2 } from "lucide-react";
 import { ImageDropZone } from "../../ui/ImageDropZone";
-import { drunkDriversService, isSafeSourceUrl } from "../../../lib/crime";
+import { isSafeSourceUrl } from "../../../lib/crime-cases";
 import { compressImage, UPLOAD_TYPES } from "../../../lib/upload";
 import { confirmDialog, formatErrorMessage, showToast } from "../../../lib/admin-ui";
-import type { DrunkDriverPhoto } from "../../../types/crime";
 
-const MAX_PHOTOS = 10; // API limit (services/crime-drunk-drivers.ts)
+const MAX_PHOTOS = 10; // API limit (services/crime-cases.ts)
+
+type Photo = { id: number; contentType: string; createdAt: string };
+/** The owner photo routes the uploader talks to (crime cases: lib/crime-cases.ts). */
+export interface PhotoApi {
+  photos(id: number): Promise<Photo[]>;
+  uploadPhotos(id: number, files: File[]): Promise<Photo[]>;
+  removePhoto(id: number, photoId: number): Promise<void>;
+  photoUrl(id: number, photoId: number): string;
+  sourceImages(urls: string[]): Promise<{ files: File[]; failed: { url: string; ok: boolean; error: string | null }[] }>;
+}
+
 
 type Pending = { key: string; file: File; preview: string; state: "queued" | "uploading" | "failed"; error?: string };
 
 /**
- * Evidence photos for /admin/crime/drunk-drivers/edit (top of the page). Private: owner-only API route, never public.
- * A new record has no id yet - picked photos wait here (with previews) and upload when the page saves the record
- * (`dd:saved` event from the page script). One request per photo, so each tile shows its own state.
+ * Evidence photos of a crime case (CaseEditor.tsx, Photos tab). Private: owner-only API route, never public.
+ * A new case has no id yet - picked photos wait here (with previews) and upload once the editor passes the saved id.
+ * One request per photo, so each tile shows its own state.
  */
-export function EvidencePhotos() {
-  const [id, setId] = useState<number | null>(() => Number(new URLSearchParams(location.search).get("id")) || null);
-  const [photos, setPhotos] = useState<DrunkDriverPhoto[]>([]);
+export function EvidencePhotos({ api, id, sourceUrls }: { api: PhotoApi; id: number | null; sourceUrls: () => string[] }) {
+  const [photos, setPhotos] = useState<Photo[]>([]);
   const [pending, setPending] = useState<Pending[]>([]);
   const running = useRef(false);
 
   useEffect(() => {
-    const onSaved = (e: Event) => setId((e as CustomEvent<{ id: number }>).detail.id);
-    window.addEventListener("dd:saved", onSaved);
-    return () => window.removeEventListener("dd:saved", onSaved);
-  }, []);
-
-  useEffect(() => {
     if (!id) return;
-    void drunkDriversService.getById(id).then((r) => r && setPhotos(r.photos)).catch(() => { });
+    void api.photos(id).then(setPhotos).catch(() => { });
   }, [id]);
 
   // Free the previews when the island goes away.
@@ -52,7 +55,7 @@ export function EvidencePhotos() {
       try {
         // Quality 95% (owner choice, evidence detail); re-encoding also drops EXIF (GPS, device).
         const { file } = await compressImage(next.file, 2560, 0.95);
-        const added = await drunkDriversService.uploadPhotos(id, [file]);
+        const added = await api.uploadPhotos(id, [file]);
         setPhotos((list) => [...list, ...added]);
         drop(next);
       } catch (error) {
@@ -91,14 +94,14 @@ export function EvidencePhotos() {
   const [fetching, setFetching] = useState(false);
   const fromSources = async () => {
     // The page's Sources tab inputs (edit.astro) - read at click time, so unsaved edits count.
-    const urls = [...document.querySelectorAll<HTMLInputElement>("#dd-sources input")].map((i) => i.value.trim()).filter(isSafeSourceUrl);
+    const urls = sourceUrls().map((u) => u.trim()).filter(isSafeSourceUrl);
     if (!urls.length) {
-      showToast({ type: "warning", title: "No sources", message: "Add a source link in the Sources & AI tab first." });
+      showToast({ type: "warning", title: "No sources", message: "Add a source link first." });
       return;
     }
     setFetching(true);
     try {
-      const { files, failed } = await drunkDriversService.sourceImages(urls.slice(0, 5));
+      const { files, failed } = await api.sourceImages(urls.slice(0, 5));
       if (files.length) add(files);
       const unread = failed.map((f) => `${new URL(f.url).hostname}: ${f.error}`).join("\n");
       showToast(files.length
@@ -111,10 +114,10 @@ export function EvidencePhotos() {
     }
   };
 
-  const remove = async (p: DrunkDriverPhoto) => {
+  const remove = async (p: Photo) => {
     if (!id || !(await confirmDialog({ title: "Delete photo", message: "Delete this photo? This cannot be undone.", confirmText: "Delete", variant: "danger" }))) return;
     try {
-      await drunkDriversService.removePhoto(id, p.id);
+      await api.removePhoto(id, p.id);
       setPhotos((list) => list.filter((x) => x.id !== p.id));
     } catch {
       showToast({ type: "error", title: "Delete failed", message: "Failed to delete the photo." });
@@ -147,8 +150,8 @@ export function EvidencePhotos() {
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {photos.map((p) => (
             <li key={p.id} className={tile}>
-              <a href={drunkDriversService.photoUrl(id!, p.id)} target="_blank" rel="noopener">
-                <img src={drunkDriversService.photoUrl(id!, p.id)} alt={`Evidence photo ${p.id}`} loading="lazy" className="h-full w-full object-cover" />
+              <a href={api.photoUrl(id!, p.id)} target="_blank" rel="noopener">
+                <img src={api.photoUrl(id!, p.id)} alt={`Evidence photo ${p.id}`} loading="lazy" className="h-full w-full object-cover" />
               </a>
               <button type="button" onClick={() => void remove(p)} aria-label={`Delete photo ${p.id}`}
                 className="admin-btn admin-btn-secondary absolute right-1 top-1 px-2! py-1!">
